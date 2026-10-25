@@ -20,6 +20,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
+from .git import Snapshot
 from .ledger import Ledger
 from .model import Step
 
@@ -78,7 +79,7 @@ class GitTopology(Protocol):
         """The checked-out branch (the ``main``-refusal guard reads this)."""
 
     def head_sha(self) -> str:
-        """The current ``HEAD`` commit sha (the snapshot the transaction boundary restores)."""
+        """The current ``HEAD`` commit sha."""
 
     def dirty_paths(self) -> set[str]:
         """Code paths (``.devsteward/`` excluded) dirty relative to ``HEAD`` — read by the
@@ -101,5 +102,10 @@ class GitTopology(Protocol):
     def commit_ledger(self, message: str) -> str | None:
         """Stage and commit only ``.devsteward/``; ``None`` when the ledger is unchanged."""
 
-    def reset_hard(self, sha: str) -> None:
-        """Restore the working tree and ``HEAD`` to ``sha`` (the transaction rollback, REQ-049)."""
+    def snapshot(self) -> Snapshot | None:
+        """The state a mutating command starts from — ``HEAD``, the index and the working
+        tree — taken without touching any of them; ``None`` when it cannot be taken (REQ-105)."""
+
+    def restore(self, snapshot: Snapshot) -> None:
+        """Put ``HEAD``, the index and the working tree back to ``snapshot`` (the transaction
+        rollback, REQ-049 / REQ-105)."""

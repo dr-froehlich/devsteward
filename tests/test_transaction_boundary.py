@@ -143,22 +143,22 @@ def _executor(root: Path, *, git=None, runner=None) -> Executor:
 
 class _FailingGitCli(GitCli):
     """A real :class:`GitCli` that raises on the Nth ``git commit`` — an injected
-    mid-mutation failure. ``reset``/``rev-parse``/``add`` are untouched, so the boundary's
-    own rollback (``git reset --hard``) still works."""
+    mid-mutation failure. Every other command is untouched, so the boundary's own snapshot
+    and restore still work."""
 
     def __init__(self, root: Path, *, fail_on_commit: int):
         super().__init__(root)
         self.fail_on_commit = fail_on_commit
         self.commit_n = 0
 
-    def _run(self, *args: str, check: bool = False) -> subprocess.CompletedProcess:
+    def _run(self, *args: str, **kwargs) -> subprocess.CompletedProcess:
         if args and args[0] == "commit":
             self.commit_n += 1
             if self.commit_n == self.fail_on_commit:
                 raise subprocess.CalledProcessError(
                     1, ["git", *args], "", "injected commit failure"
                 )
-        return super()._run(*args, check=check)
+        return super()._run(*args, **kwargs)
 
 
 def test_injected_failure_rolls_back_byte_identical(tmp_path):

@@ -13,8 +13,12 @@ fake so the loop runs without a real checkout.
 
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
+import tempfile
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
 
 
@@ -43,19 +47,55 @@ def _parse_status_paths(z: str) -> set[str]:
     return paths
 
 
+@dataclass(frozen=True)
+class Snapshot:
+    """The state a mutating command started from, held as git objects (REQ-105).
+
+    ``head`` is the entry commit, ``index_tree`` what the index staged, ``worktree_tree`` every
+    non-ignored file in the working tree, tracked or not. The transaction boundary restores it
+    when a command fails, so the operator's and the session's uncommitted work survive."""
+
+    head: str
+    index_tree: str
+    worktree_tree: str
+
+    def restore_argv(self) -> list[list[str]]:
+        """The ``git`` commands that put this state back, in order.
+
+        :meth:`GitCli.restore` runs exactly these, and the boundary prints them when that fails
+        (REQ-105 Decision 5), so the two can never disagree. ``reset --hard`` is the old
+        rollback (commits off the branch, tracked files at ``head``); the first ``read-tree``
+        lays the entry working tree back on top — files deleted at entry go again, an
+        untracked one is written back; the second restores what the index staged, keeping the
+        stat info where the content matches. All three are plumbing or ``reset``, so no hook
+        runs during a rollback."""
+        return [
+            ["reset", "--hard", self.head],
+            ["read-tree", "--reset", "-u", self.worktree_tree],
+            ["read-tree", "--reset", self.index_tree],
+        ]
+
+    def recovery_command(self) -> str:
+        """:meth:`restore_argv` as one shell line for the operator."""
+        return " && ".join("git " + " ".join(argv) for argv in self.restore_argv())
+
+
 class GitCli:
     """A :class:`devsteward.core.seams.GitTopology` backed by the ``git`` CLI."""
 
     def __init__(self, root: Path):
         self.root = Path(root)
 
-    def _run(self, *args: str, check: bool = False) -> subprocess.CompletedProcess:
+    def _run(
+        self, *args: str, check: bool = False, env: dict[str, str] | None = None
+    ) -> subprocess.CompletedProcess:
         return subprocess.run(
             ["git", *args],
             cwd=self.root,
             capture_output=True,
             text=True,
             check=check,
+            env=env,
         )
 
     def current_branch(self) -> str:
@@ -63,8 +103,51 @@ class GitCli:
         return self._run("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
 
     def head_sha(self) -> str:
-        """The current ``HEAD`` commit sha (the snapshot the transaction boundary restores)."""
+        """The current ``HEAD`` commit sha, or ``""`` when there is no commit yet."""
         return self._run("rev-parse", "HEAD").stdout.strip()
+
+    def snapshot(self) -> Snapshot | None:
+        """The state a mutating command starts from, for the transaction boundary to restore
+        on failure (REQ-105). ``None`` when there is no commit yet, or when git cannot take it
+        (an index with unmerged entries fails ``write-tree``): the boundary then rolls nothing
+        back rather than reset to a state it never saved.
+
+        Taking it touches nothing (Decision 4). Both trees are written through a **copy** of
+        the index, so the only writes are objects: no ref, and neither the real index nor the
+        working tree changes — ``write-tree`` on the real index would take ``index.lock`` and
+        rewrite its cache-tree. ``copy2`` keeps the index file's mtime, so git's racy-clean
+        check judges the stat cache exactly as it would on the real index (the REQ-088
+        lesson). ``add -A`` honours ``.gitignore``: ignored files are not in the snapshot and
+        the restore never touches them. ``git stash create`` does neither: it writes the real
+        index and leaves untracked files out."""
+        head = self.head_sha()
+        if not head:
+            return None
+        index = self.root / self._run("rev-parse", "--git-path", "index").stdout.strip()
+        with tempfile.TemporaryDirectory(prefix="devsteward-snapshot-") as tmp:
+            scratch = Path(tmp) / "index"
+            env = {**os.environ, "GIT_INDEX_FILE": str(scratch)}
+            try:
+                if index.is_file():
+                    shutil.copy2(index, scratch)
+                index_tree = self._run("write-tree", check=True, env=env).stdout.strip()
+                self._run("add", "-A", check=True, env=env)
+                worktree_tree = self._run("write-tree", check=True, env=env).stdout.strip()
+            except (subprocess.CalledProcessError, OSError):
+                return None
+        return Snapshot(head=head, index_tree=index_tree, worktree_tree=worktree_tree)
+
+    def restore(self, snapshot: Snapshot) -> None:
+        """Put ``HEAD``, the index and the working tree back to ``snapshot`` (REQ-105).
+
+        Undoes what the command did — its commits leave the branch, the tracked files it
+        wrote get their entry content — and keeps what was there before it: a modified file,
+        a staged change (with any further unstaged change on top), an untracked file. A file
+        the command created and staged is deleted, one it never staged stays, as before
+        REQ-105 (Decision 3). Raises on the first failing command; the boundary then names
+        ``snapshot`` and :meth:`Snapshot.recovery_command`."""
+        for argv in snapshot.restore_argv():
+            self._run(*argv, check=True)
 
     def dirty_paths(self) -> set[str]:
         """The set of code paths dirty relative to ``HEAD`` (staged or unstaged, tracked or
@@ -161,11 +244,3 @@ class GitCli:
             return None
         self._run("commit", "-m", message, check=True)
         return self.head_sha()
-
-    def reset_hard(self, sha: str) -> None:
-        """Restore committed and tracked state to ``sha`` (REQ-049 transaction rollback).
-
-        ``git reset --hard`` undoes commits made since ``sha`` *and* discards tracked-file
-        edits, restoring the pre-command state byte-identically. Untracked files created
-        mid-command are left in place (visible, not "applied")."""
-        self._run("reset", "--hard", sha, check=True)

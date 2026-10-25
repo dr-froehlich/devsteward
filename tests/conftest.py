@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from devsteward.core import claude as claude_mod
+from devsteward.core.git import Snapshot
 from devsteward.core.model import Step
 
 # REQ-010: the memzy converter lives in scripts/ (a run-once migration tool), not in the
@@ -127,7 +128,6 @@ class FakeGitTopology:
     def __init__(self, current: str = "dev"):
         self.current = current
         self.commits: list[tuple[str, str]] = []
-        self.resets: list[str] = []
         self.forced_paths: set[str] = set()
 
     def current_branch(self) -> str:
@@ -157,12 +157,14 @@ class FakeGitTopology:
         self.commits.append((self.current, message))
         return f"sha{len(self.commits):04d}"
 
-    def reset_hard(self, sha: str) -> None:
+    def snapshot(self) -> Snapshot:
+        # No index or working tree to save: the snapshot is the commit count, as a fake HEAD.
+        return Snapshot(head=self.head_sha(), index_tree="", worktree_tree="")
+
+    def restore(self, snapshot: Snapshot) -> None:
         # The in-memory loop never raises, so the transaction rollback is not exercised here;
-        # record the call and truncate the recorded commits to the snapshot for fidelity.
-        self.resets.append(sha)
-        n = int(sha[3:]) if sha.startswith("sha") else len(self.commits)
-        del self.commits[n:]
+        # truncate the recorded commits to the snapshot for fidelity.
+        del self.commits[int(snapshot.head[3:]):]
 
 
 @pytest.fixture
