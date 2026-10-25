@@ -72,7 +72,7 @@ commit** as its frontmatter and the code.
 | REQ-066 | sync covers STEWARD.md — track every engine-owned stamped artifact, not just skills | DONE | [REQ-066](REQ-066.md) | REQ-024, REQ-036, REQ-057 |
 | REQ-067 | Concept phase may keep a committed prototype; the concept gate accepts a docs/concepts/REQ-NNN/ bundle directory | DONE | [REQ-067](REQ-067.md) | REQ-039, REQ-057 |
 | REQ-068 | Deterministic acceptance-test execution — a `check: live` standing-regression lane, develop-gate routing by check:, fail-hard on a missing declared resource, one test flavor | DONE | [REQ-068](REQ-068.md) | REQ-027, REQ-028, REQ-063, REQ-064 |
-| REQ-069 | Build delivers the validation fixtures it owes — close the REQ-051 pincer so a missing seeded fixture can't deadlock validation | OPEN | [REQ-069](REQ-069.md) | REQ-051, REQ-030 |
+| REQ-069 | Build delivers the validation fixtures it owes — close the REQ-051 pincer so a missing seeded fixture can't deadlock validation | DONE | [REQ-069](REQ-069.md) | REQ-051, REQ-030 |
 | REQ-070 | Full-suite deselection must use only real node-ids — a manual/artifact AC's prose can't poison the develop gate into deselecting the whole suite | DONE | [REQ-070](REQ-070.md) | REQ-068 |
 | REQ-071 | Concept-phase & wiring-gap doctrine — concept-phase-as-functional-spec, wire-through-the-live-entrypoint, don't-scope-a-known-defect-out, concept-phase-iterates-until-frozen, phase-model-placement | DONE | [REQ-071](REQ-071.md) | REQ-018, REQ-027, REQ-039, REQ-064, REQ-067, REQ-068 |
 | REQ-072 | Capture gate runs in the operator's declared environment — carry the env-file into the extract, and diagnose an env gap honestly | DONE | [REQ-072](REQ-072.md) | REQ-063, REQ-068 |
@@ -108,6 +108,6 @@ commit** as its frontmatter and the code.
 | REQ-102 | A non-governed repository joins joint tasks — a joint-only participant that every governed project addresses as it addresses any sibling, whose take-up is read from its own acknowledgement, and which the REQ workflow leaves alone | DONE | [REQ-102](REQ-102.md) | REQ-066, REQ-094, REQ-097, REQ-101 |
 | REQ-103 | A joint-task message rings a running session — the thread stays the record, a direct message is only a bell carrying the thread's handle, what a later session needs goes on the thread, and the owner's approval never travels directly | DONE | [REQ-103](REQ-103.md) | REQ-034, REQ-094, REQ-101, REQ-102 |
 | REQ-104 | The owner's backlog changes get a commit of their own — before every engine commit a dirty backlog file and verdict log are committed as `backlog:`, and the manual says which uncommitted files a session should expect | DRAFT | [REQ-104](REQ-104.md) | REQ-026, REQ-032, REQ-079, REQ-093, REQ-094, REQ-097, REQ-105 |
-| REQ-105 | A failed steward command leaves uncommitted work as it found it — the transaction rollback restores HEAD, the index and the working tree at entry, not HEAD alone | DRAFT | [REQ-105](REQ-105.md) | REQ-049, REQ-063, REQ-077, REQ-079 |
+| REQ-105 | A failed steward command leaves uncommitted work as it found it — the transaction rollback restores HEAD, the index and the working tree at entry, not HEAD alone | OPEN | [REQ-105](REQ-105.md) | REQ-049, REQ-063, REQ-077, REQ-079 |
 
 New requirement template: [`_templates/req.md`](../../devsteward/templates/docs/requirements/_templates/req.md)
