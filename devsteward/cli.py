@@ -535,6 +535,8 @@ def dashboard(root: Path | None, port: int) -> None:
     app = create_app(where, templates_root=_package_templates(), backlog_template=template)
     click.echo(f"dashboard over {where}")
     click.echo(click.style(f"  http://127.0.0.1:{port}/", fg="green") + "   (Ctrl-C to stop)")
+    # Threaded on purpose (REQ-106): the app handles one request at a time under its own lock,
+    # and a thread per connection keeps a browser's idle connection from stalling everything.
     app.run(host="127.0.0.1", port=port, debug=False, threaded=True)
 
 
@@ -1435,25 +1437,34 @@ def _record_verdict(handle: str, verdict: str, reason: str | None, note: str | N
     show_default=True,
     help="operator = the owner's own words; proposed = a session proposed it and the owner chose it.",
 )
-def backlog_add(need: str, handle: str | None, origin: str) -> None:
+@click.option(
+    "--criterion", "criteria", multiple=True,
+    help="An acceptance criterion in the owner's words; repeat for several. Optional — "
+         "criteria can also be given later with backlog-edit.",
+)
+def backlog_add(need: str, handle: str | None, origin: str, criteria: tuple[str, ...]) -> None:
     """Record a user need, in the user's words (REQ-093).
 
     The cheap way in: no interview, no schema, no id. A need is not a solution — an item that
     names a mechanism has already made a decision nobody asked it to make. The file is created
     from the bundled template when the project has none, so wanting to record a need is the
-    moment a project acquires a backlog.
+    moment a project acquires a backlog. Acceptance criteria may come with it (REQ-106); they
+    are never required at capture.
     """
     from .profiles.req import backlog as bl
 
     cfg = _load_or_die()
     template = (_package_templates() / "docs" / "BACKLOG.md").read_text(encoding="utf-8")
     try:
-        handle, created = bl.add(cfg, need, handle=handle, origin=origin, template=template)
+        handle, created = bl.add(cfg, need, handle=handle, origin=origin, template=template,
+                                 criteria=list(criteria))
     except bl.BacklogError as exc:
         raise click.ClickException(str(exc)) from exc
     if created:
         click.echo(f"Created {cfg.backlog_file}")
     click.echo(click.style(f"  + {handle}", fg="green") + f" — {bl.one_line(need)}")
+    for line in (c for c in criteria if c.strip()):
+        click.echo(f"      · {line}")
 
 
 @main.command("backlog-edit")

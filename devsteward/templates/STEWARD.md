@@ -101,12 +101,14 @@ A **backlog item** is a user need **in the user's words** — the stakeholder-le
 REQ may be *translated from*. It sits one level above the REQ and answers a different question: a
 REQ asks *did we build what was specified*, an item asks *was what we specified worth building*.
 
-**A REQ does not require a backlog item.** An item may drive one or more REQs, and a REQ the owner
-intakes directly, such as a defect repair or a change no recorded need asked for, is complete
-without one.
+**A REQ may stand alone.** There is no need to add a backlog item to a new or an existing
+REQ: a REQ the owner intakes directly, such as a defect repair or a change no recorded need
+asked for, is complete without one. An item may drive one or more REQs, and the owner is free
+to record one at any time, during intake or afterwards.
 
 ```sh
 steward backlog-add "<the need, in the owner's words>"   # the cheap way in: no interview, no id
+steward backlog-add "<need>" --criterion "<criterion>"   # criteria may come with it; never required
 steward backlog-list                                     # every item, its derived state, its attempts
 steward backlog-accept HANDLE                            # the owner: this satisfies the need
 steward backlog-deny HANDLE --reason "<why not>"         # the owner: it does not
@@ -432,7 +434,7 @@ authoritative flag reference and cannot drift.
 
 | Verb | What it does | Run by / when |
 |---|---|---|
-| `steward backlog-add` | `backlog-add "<need>"` — records a user need in the owner's words. Creates the backlog file from the bundled template when the project has none. Line breaks in the need are folded to one space: an item is one table row. | The owner's words; you type them. Never invent a need — record one you proposed with `--origin proposed`, and only when the owner chose it. |
+| `steward backlog-add` | `backlog-add "<need>" [--criterion "…"]…` — records a user need in the owner's words, with its acceptance criteria when the owner gives them (optional: `backlog-edit` can add them later). Creates the backlog file from the bundled template when the project has none. Line breaks in the need or a criterion are folded to one space: an item is one table row. | The owner's words; you type them. Never invent a need — record one you proposed with `--origin proposed`, and only when the owner chose it. |
 | `steward backlog-list` | Every item with its **derived** state and attempt record. Nothing is stored: state comes from `backlog_refs` plus the append-only verdict log. | You — at `/intake`, to find the items related to the idea. |
 | `steward backlog-edit` | `backlog-edit HANDLE [--need "…"] [--origin operator\|proposed] [--criterion "…"]…` — rewords one item's need, origin and/or acceptance criteria in place; the handle never changes. A `--criterion` list replaces the item's criteria. Line breaks in a need or criterion are folded to one space. | The owner's words again; you type them when the owner rewords a need. Never rewrite a need on your own. |
 | `steward backlog-accept` | `backlog-accept HANDLE` — the owner's verdict that a delivered result satisfies the need. | The **owner**, any time after the REQ lands — the honest answer to "is this actually usable" often arrives only after living with it. |

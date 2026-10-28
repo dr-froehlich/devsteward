@@ -19,10 +19,12 @@ seed here is what every later step inherits.
   Read it first and use *those* paths throughout — a project whose `docs/` belongs to a docs
   generator keeps them elsewhere.
 - **Read `steward backlog-list` (REQ-093) and show the operator only the items related to
-  the idea**, or say that none are — see §2d. A REQ does not require a backlog item. An item
-  may drive one or more REQs, and a REQ the owner intakes directly, such as a defect repair
-  or a change no recorded need asked for, is complete without one. A project with no backlog
-  file simply reports so; that is a valid state, not a missing artifact.
+  the idea**, or say that none are — see §2d. **A REQ may stand alone.** There is no need
+  to add a backlog item to a new or an existing REQ: a REQ the owner intakes directly, such
+  as a defect repair or a change no recorded need asked for, is complete without one. An item
+  may drive one or more REQs, and the owner is free to record one at any time, during intake
+  or afterwards. A project with no backlog file simply reports so; that is a valid state, not
+  a missing artifact.
 - **When the operator asks you to take up another project's request (REQ-101)**, run
   `steward joint-list` and present its *Requests to take up*: each one names the thread
   handle, the project that asked, and the need. You never need to be told where that project

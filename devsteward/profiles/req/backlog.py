@@ -532,12 +532,19 @@ def require_item(items: list[Item], handle: str, backlog_file: str) -> Item:
     raise BacklogError(f"no backlog item '{handle}' in {backlog_file}\n  known: {known}")
 
 
+def _stored(criteria: list[str] | None) -> list[str] | None:
+    """``criteria`` as the file stores them: each folded to one line, empty ones dropped."""
+    return [one_line(c) for c in criteria if c.strip()] if criteria is not None else None
+
+
 def add(cfg, need: str, *, handle: str | None = None, origin: str = OPERATOR,
-        template: str | None = None) -> tuple[str, bool]:
+        template: str | None = None, criteria: list[str] | None = None) -> tuple[str, bool]:
     """``steward backlog-add`` — append an item, creating the file from ``template`` when absent.
 
     Returns ``(handle, created)``. A handle is minted from the need when none is given; a
-    given handle that collides is a :class:`BacklogError`.
+    given handle that collides is a :class:`BacklogError`. ``criteria``, when given, become
+    the item's block under the acceptance section, exactly as ``backlog-edit`` writes them
+    (REQ-106) — optional at capture, never required.
     """
     path = cfg.backlog_path
     created = False
@@ -559,7 +566,10 @@ def add(cfg, need: str, *, handle: str | None = None, origin: str = OPERATOR,
     elif not _HANDLE_RE.match(handle):
         raise BacklogError(f"handle {handle!r} is not lowercase kebab-case")
     new_text = append_item(text, Item(handle=handle, need=need, origin=origin))
-    _read_back(new_text, Item(handle=handle, need=one_line(need), origin=origin), None,
+    stored = _stored(criteria)
+    if stored:
+        new_text = set_criteria(new_text, handle, stored)
+    _read_back(new_text, Item(handle=handle, need=one_line(need), origin=origin), stored,
                cfg.backlog_file)
     path.write_text(new_text, encoding="utf-8")
     return handle, created
@@ -652,8 +662,7 @@ def edit(cfg, handle: str, *, need: str | None = None, origin: str | None = None
         item = new_item
     if criteria is not None:
         text = set_criteria(text, handle, criteria)
-    stored = [one_line(c) for c in criteria if c.strip()] if criteria is not None else None
-    _read_back(text, item, stored, cfg.backlog_file)
+    _read_back(text, item, _stored(criteria), cfg.backlog_file)
     path.write_text(text, encoding="utf-8")
     return item
 

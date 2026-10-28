@@ -106,13 +106,14 @@ steward status, backlog or requirements to show here.</p>
   </tr>
   {% endfor %}
 </table>
-{% else %}<p class="muted">{% if p.backlog_file %}No items yet — this project keeps none until a need is recorded.{% endif %}</p>{% endif %}
+{% elif not p.backlog_error %}<p class="muted">{% if p.backlog_file %}No items yet — this project keeps none until a need is recorded.{% endif %}</p>{% endif %}
 
 <details style="margin-top:.6rem"><summary>Add a need (steward backlog-add)</summary>
 <form method="post" action="{{ url_for('backlog_add', name=p.name) }}" class="card" style="max-width:40rem">
   <label>Need, in the owner's words</label><textarea name="need" required></textarea>
   <label>Handle (optional; minted from the need when empty)</label><input type="text" name="handle" placeholder="kebab-case">
   <label>Origin</label><select name="origin"><option value="operator">operator — the owner's own words</option><option value="proposed">proposed — a session proposed it, the owner chose it</option></select>
+  <label>Acceptance criteria (one per line)</label><textarea name="criteria"></textarea>
   <div style="margin-top:.5rem"><button class="primary">Record need</button></div>
 </form>
 </details>

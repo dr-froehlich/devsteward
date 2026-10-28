@@ -8,6 +8,11 @@ refusal. Nothing here spawns a Claude session or runs ``steward run``/``advance`
 
 The app binds to loopback only (Decision 4): ``create_app`` builds it, ``steward dashboard``
 serves it on ``127.0.0.1``.
+
+Requests are handled one at a time (REQ-106 Decision 1): the engine's parsers are shared
+module-level objects that are not safe to use from two threads, and a page load reads the
+files a submit rewrites. The server keeps a thread per connection, so a browser's idle
+connection never holds the lock; only a request's handling does.
 """
 
 from __future__ import annotations
@@ -24,9 +29,10 @@ from ..lifecycle import LifecycleError
 from ..profiles.req import backlog as bl
 from . import model
 
-#: Ledger and file writes are serialized: one operator, one page, one write at a time — the
+#: Every request — page load or submit — is handled under this one lock, from the first file
+#: it reads until its response is rendered (REQ-106): one operator, one request at a time, the
 #: same discipline as typing verbs into one shell.
-_WRITE_LOCK = threading.Lock()
+_REQUEST_LOCK = threading.Lock()
 
 #: The state-changing verbs a step form may name (REQ-097 Decision 5: exactly the CLI's
 #: set — which REQ-098 shrank to the operator's two moves plus ``activate``).
@@ -57,6 +63,15 @@ def _repeat_message(req_id: str, res) -> str:
     return f"repeating {req_id}: " + " ".join(parts)
 
 
+def _criteria_from_box(raw: str | None) -> list[str] | None:
+    """The criteria textarea as a list: one criterion per line, a leading ``-``/``*`` bullet
+    stripped, blank lines dropped. ``None`` when the form has no such field. The add and the
+    edit form share it, so the same box reads the same way on both (REQ-106)."""
+    if raw is None:
+        return None
+    return [c for c in (ln.strip().lstrip("-*").strip() for ln in raw.splitlines()) if c]
+
+
 def create_app(root: Path, *, templates_root: Path | None = None,
                backlog_template: str | None = None) -> Flask:
     """Build the application over ``root`` (the directory whose children are projects)."""
@@ -66,6 +81,19 @@ def create_app(root: Path, *, templates_root: Path | None = None,
     app.config["TEMPLATES_ROOT"] = templates_root
     app.config["BACKLOG_TEMPLATE"] = backlog_template
     app.jinja_env.globals["MARKS"] = model.MARKS
+
+    inner = app.wsgi_app
+
+    def one_at_a_time(environ, start_response):
+        with _REQUEST_LOCK:
+            body = inner(environ, start_response)
+            try:
+                return list(body)  # rendered before the lock is let go
+            finally:
+                if hasattr(body, "close"):
+                    body.close()
+
+    app.wsgi_app = one_at_a_time
 
     def _refs() -> list[model.ProjectRef]:
         return model.scan_root(app.config["DASHBOARD_ROOT"])
@@ -115,10 +143,10 @@ def create_app(root: Path, *, templates_root: Path | None = None,
     # -- state changes: the CLI's verbs, the CLI's refusals --------------------------
 
     def _run(name: str, label: str, fn):
-        """Run one write under the lock; flash the outcome the way the CLI would print it."""
+        """Run one write (the request already holds the lock); flash the outcome the way the
+        CLI would print it."""
         try:
-            with _WRITE_LOCK:
-                message = fn()
+            message = fn()
         except (LifecycleError, bl.BacklogError) as exc:
             flash(f"{label}: {exc}", "error")
         except StewardError as exc:
@@ -176,13 +204,14 @@ def create_app(root: Path, *, templates_root: Path | None = None,
         need = request.form.get("need", "").strip()
         handle = request.form.get("handle", "").strip() or None
         origin = request.form.get("origin", bl.OPERATOR)
+        criteria = _criteria_from_box(request.form.get("criteria"))
         if not need:
             flash("backlog-add: the need is required", "error")
             return redirect(url_for("project", name=name))
 
         def fn():
             h, created = bl.add(cfg, need, handle=handle, origin=origin,
-                                template=app.config["BACKLOG_TEMPLATE"])
+                                template=app.config["BACKLOG_TEMPLATE"], criteria=criteria)
             return f"+ {h} — {bl.one_line(need)}" + (f" (created {cfg.backlog_file})" if created else "")
 
         return _run(name, "backlog-add", fn)
@@ -192,10 +221,7 @@ def create_app(root: Path, *, templates_root: Path | None = None,
         cfg = _cfg(name)
         need = request.form.get("need")
         origin = request.form.get("origin") or None
-        raw = request.form.get("criteria")
-        criteria = [ln.strip().lstrip("-*").strip() for ln in raw.splitlines()] if raw is not None else None
-        if criteria is not None:
-            criteria = [c for c in criteria if c]
+        criteria = _criteria_from_box(request.form.get("criteria"))
 
         def fn():
             item = bl.edit(cfg, handle, need=need, origin=origin, criteria=criteria)

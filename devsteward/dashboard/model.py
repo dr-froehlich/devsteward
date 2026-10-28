@@ -340,17 +340,26 @@ def load_project(ref: ProjectRef, templates_root: Path | None = None) -> Project
         view.reqs = reqs
     except Exception as exc:  # noqa: BLE001
         view.error = f"requirements: {exc}"
-    try:
-        view.status = project_status(cfg, templates_root, reqs)
-        view.attention = attention(ref.name, view.status)
-    except Exception as exc:  # noqa: BLE001
-        view.error = (view.error + "; " if view.error else "") + f"status: {exc}"
+    # Status and backlog states both derive from the corpus. Without it they are not
+    # re-parsed (REQ-106 Decision 2): that would fail on the same file and parse every
+    # other REQ a second time, and states derived without take-up would be false.
+    if reqs is not None:
+        try:
+            view.status = project_status(cfg, templates_root, reqs)
+            view.attention = attention(ref.name, view.status)
+        except Exception as exc:  # noqa: BLE001
+            view.error = (view.error + "; " if view.error else "") + f"status: {exc}"
     view.backlog_file = cfg.backlog_file
     if cfg.backlog_path.exists():
-        try:
-            view.backlog = bl.bits(cfg, reqs).standings()
-        except bl.BacklogError as exc:
-            view.backlog_error = str(exc)
+        if reqs is None:
+            view.backlog_error = (
+                "item states cannot be derived without the REQs — see the requirements error"
+            )
+        else:
+            try:
+                view.backlog = bl.bits(cfg, reqs).standings()
+            except Exception as exc:  # noqa: BLE001
+                view.backlog_error = str(exc)
     return view
 
 
