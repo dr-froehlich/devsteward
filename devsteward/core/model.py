@@ -35,6 +35,11 @@ class AcceptanceCheck:
     mapping the criterion onto the V-model and selecting its execution lane. The core only
     carries the value — ``""`` means *undeclared*; the REQ profile's linter enforces
     presence/enum on active REQs.
+
+    ``timeout_seconds`` (REQ-107) is the criterion's own time limit for its test command,
+    carried **raw** as written in the YAML (``None`` = absent): the linter judges it, and the
+    gate uses it only when it is a positive whole number
+    (:func:`devsteward.core.verify.valid_timeout`).
     """
 
     id: str
@@ -42,6 +47,20 @@ class AcceptanceCheck:
     test: str
     status: str = "pending"  # pending | pass | fail (engine-owned)
     check: str = ""  # regression | live | artifact | manual ("" = undeclared)
+    timeout_seconds: object = None  # raw YAML value; None = absent (REQ-107)
+
+
+@dataclass(frozen=True)
+class TimeLimit:
+    """How long one gate command may run, and where that number came from (REQ-107).
+
+    ``source`` is opaque human-readable text the profile fills (e.g. ``"`timeout_seconds`
+    on AC1"``); a timeout's red repeats it verbatim so the limit is discoverable from the
+    red itself. The default limit lives in :mod:`devsteward.core.verify`.
+    """
+
+    seconds: float
+    source: str
 
 
 @dataclass(frozen=True)
@@ -76,6 +95,10 @@ class Step:
     #: it; ``steward status`` surfaces it verbatim). E.g. REQ-030 Decision 7: a validate
     #: step waiting on a not-yet-done ``process.lab`` requirement.
     blocked_note: str = ""
+    #: The declared time limits of ``verify`` commands, as ``(command, TimeLimit)`` pairs
+    #: (REQ-107). A command not listed runs under the engine's default limit. Pairs, not a
+    #: dict, so the step stays hashable.
+    time_limits: tuple[tuple[str, TimeLimit], ...] = ()
 
 
 @dataclass

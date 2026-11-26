@@ -43,7 +43,7 @@ from .accounts import BudgetVerdict
 from .git import GitCli
 from .invariants import check_invariants
 from .ledger import LEDGER_DIRNAME, Ledger
-from .model import Decision, DecisionStatus, Step, StepStatus
+from .model import Decision, DecisionStatus, Step, StepStatus, TimeLimit
 from .seams import AccountProvider, GitTopology, StepSource, Verifier
 from .transaction import transaction
 from .verify import (
@@ -51,7 +51,10 @@ from .verify import (
     _is_pytest_command,
     _pytest_outcome,
     _rebind_interpreter,
+    limit_for,
     resolve_test_interpreter,
+    run_gate_command,
+    timeout_detail,
 )
 
 PARK_SENTINEL = "[[DEVSTEWARD_PARK]]"
@@ -1202,14 +1205,14 @@ class Executor:
             interpreter = resolve_test_interpreter(str(self.root), self._verify_python())
         except NoUsableEnvError:
             return None
-        timeout = float(getattr(self.verifier, "timeout", 1800.0))
         with tempfile.TemporaryDirectory(prefix="devsteward-selfcheck-") as tmp:
             if not self._extract_commit(ref, tmp):
                 return None
             self._carry_env_file(tmp)
             for cmd in step.verify:
                 resolved = _rebind_interpreter(cmd, interpreter)
-                gap = self._reproduces_green(cmd, resolved, tmp, timeout)
+                # REQ-107: the criterion's own limit, exactly as the develop gate ran it.
+                gap = self._reproduces_green(cmd, resolved, tmp, limit_for(step, cmd))
                 if gap is not None:
                     return gap
         return None
@@ -1268,7 +1271,7 @@ class Executor:
         return True
 
     def _reproduces_green(
-        self, cmd: str, resolved: str, cwd: str, timeout: float
+        self, cmd: str, resolved: str, cwd: str, limit: TimeLimit
     ) -> str | None:
         """Return a gap description if ``resolved`` does not reproduce from ``cwd`` (the tree
         extract), else ``None``. A pytest command is judged by its per-test outcome: a
@@ -1276,9 +1279,13 @@ class Executor:
         commit can't hold); a **skip is not** (REQ-063 Decision 2). ``verify`` already forbids
         skips (REQ-028), so a named test that passed verify but only skips from the bare extract
         is missing a *runtime environment* (a DB/secret/service), not a source file — the same
-        category the validate phase is exempted for. A non-pytest command is judged by exit code."""
+        category the validate phase is exempted for. A non-pytest command is judged by exit code.
+        A timeout (REQ-107) is decided first and reported as a timeout, never as "collects
+        nothing"; the command is stopped with every process it started."""
         if _is_pytest_command(resolved):
-            o = _pytest_outcome(resolved, cwd, timeout)
+            o = _pytest_outcome(resolved, cwd, limit, label=cmd)
+            if o.timed_out:
+                return f"{o.tail}, running against the recorded commit"
             if o.collected == 0:
                 return f"{cmd!r} collects nothing from the recorded commit ({o.tail})"
             if o.failed or o.errors:
@@ -1288,12 +1295,9 @@ class Executor:
                 )
             # A skip (without a fail/error) is environment-absence, not a capture gap (REQ-063).
             return None
-        try:
-            proc = subprocess.run(
-                resolved, shell=True, cwd=cwd, capture_output=True, text=True, timeout=timeout
-            )
-        except subprocess.TimeoutExpired:
-            return f"{cmd!r} timed out running against the recorded commit"
+        proc = run_gate_command(resolved, cwd=cwd, limit=limit)
+        if proc.timed_out:
+            return f"{timeout_detail(cmd, proc, limit)}, running against the recorded commit"
         if proc.returncode != 0:
             return f"{cmd!r} exits {proc.returncode} from the recorded commit"
         return None

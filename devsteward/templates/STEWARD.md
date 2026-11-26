@@ -298,6 +298,33 @@ typed the command. The four lanes:
   engine-resolved interpreter; a leading bare `pytest …` is normalized to
   `<interpreter> -m pytest …` (repo root importable). A test never runs in a different flavor
   depending on how you typed it.
+- **Every gate command has a time limit (REQ-107).** The default is **1800 s (30 min)**. It
+  applies to every command the engine runs as a gate (named tests, the full suite, the land
+  self-check, the validate artifact gate) unless the criterion declares its own limit. A proof
+  that legitimately runs longer says so on **its** acceptance criterion, in whole seconds, at
+  intake, next to its test:
+
+  ```yaml
+  - id: AC3
+    text: The IMAP-lab live set runs twice in a row against the shared lab.
+    test: "python -m pytest tests/live/test_lab_live_set.py"
+    check: artifact
+    timeout_seconds: 8100   # ~1 h 45 min of real work, plus headroom
+    status: pending
+  ```
+
+  `timeout_seconds` must be a positive whole number (`steward lint` refuses `0`, `-5`, `1.5`,
+  `"2h"`, `true`). It applies wherever that criterion's command runs: the develop gate, the land
+  self-check, and every validation, `steward repeat` included. There is no per-project limit
+  and no limit setting for the full suite: every other command keeps the 30-minute protection
+  against a hang. A command that reaches its limit is **stopped together with every process it
+  started**. Each gate command runs in a process group of its own, and the engine kills that
+  group, so nothing is left running against a shared lab when the red is recorded. A process
+  your test deliberately detaches into a session of its own (`setsid`, a daemonizing server)
+  leaves that group, and the test owns its cleanup. The red says it is a timeout: `timed out:
+  <command> — stopped after <elapsed> s at its limit of <N> s, from <source>`, where the source is
+  `` `timeout_seconds` on ACn `` or the default. A red under the default names `timeout_seconds`
+  as the way to raise it, so a misspelt key shows up at its first red as "the default".
 - **Degrade is reclassification, not a verb.** When a newer live proof subsumes an older one, flip
   the older AC's `check:` from `live → artifact`: it leaves the standing develop gate, stays
   re-runnable via `steward repeat`, and you record the superseding test/REQ in the AC text or

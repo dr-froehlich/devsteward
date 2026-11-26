@@ -154,6 +154,8 @@ def _parse_acceptance(body: str) -> list[AcceptanceCheck]:
                 test=str(item.get("test", "")),
                 status=str(item.get("status", "pending")),
                 check=str(item.get("check", "")),
+                # REQ-107: raw, as written — lint judges it, the gate uses it when valid.
+                timeout_seconds=item.get("timeout_seconds"),
             )
         )
     return checks

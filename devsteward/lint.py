@@ -9,7 +9,8 @@ Checks, per the plan:
    versa, with matching status;
 5. every acceptance criterion has a non-empty **test id** and (REQ-027) a valid
    ``check:`` classification (``regression | artifact | manual``) — presence and enum
-   only, never test quality (that is intake's job, not a static linter's);
+   only, never test quality (that is intake's job, not a static linter's) — and an optional
+   ``timeout_seconds`` (REQ-107) is a positive whole number;
 6. the project is never left **without a compass** (REQ-092) — ``REQ-001`` may be
    ``dropped``/``superseded`` only when the ``supersedes`` chain leading out of it reaches a
    REQ that is still live (not itself dropped/superseded) *and* carries the ``north-star``
@@ -47,6 +48,7 @@ import jsonschema
 from .config import Config
 from .core.ledger import Ledger
 from .core.model import StepStatus
+from .core.verify import valid_timeout
 from .profiles.req import backlog as backlog_mod
 from .profiles.req.index import read_statuses
 from .profiles.req.reqfile import ReqFile, load_reqs
@@ -205,6 +207,13 @@ def lint(cfg: Config) -> list[str]:
                 problems.append(
                     f"{r.id}: acceptance {ac.id or '?'} check '{ac.check}' is not one of "
                     f"regression | live | artifact | manual"
+                )
+            # REQ-107 Decision 6: a limit the gate cannot use fails here, in seconds — not at a
+            # two-hour validate. Absent is fine (the default applies).
+            if ac.timeout_seconds is not None and valid_timeout(ac.timeout_seconds) is None:
+                problems.append(
+                    f"{r.id}: acceptance {ac.id or '?'} timeout_seconds "
+                    f"{ac.timeout_seconds!r} is not a positive whole number of seconds"
                 )
 
     # 6. north star — the project always has a live compass (REQ-092). The old rule pinned

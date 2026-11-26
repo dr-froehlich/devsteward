@@ -30,18 +30,49 @@ Any non-``develop`` step (a generic or phase-less step) still passes on marker-t
 from __future__ import annotations
 
 import shlex
-import subprocess
 
-from ...core.model import Step
+from ...core.model import AcceptanceCheck, Step, TimeLimit
 from ...core.verify import (
     CommandVerifier,
     NoUsableEnvError,
     _is_pytest_command,
     _pytest_outcome,
     _rebind_interpreter,
-    _subprocess_env,
+    default_limit,
+    limit_for,
     resolve_test_interpreter,
+    run_gate_command,
+    timeout_detail,
+    valid_timeout,
 )
+
+#: The full suite is not an acceptance criterion and has no limit setting of its own
+#: (REQ-107 Decisions 1/3): its red names the key without promising it a remedy it lacks.
+FULL_SUITE_LIMIT_SOURCE = (
+    "the default — the full suite has no limit setting of its own; `timeout_seconds` "
+    "raises the limit of a single acceptance criterion only"
+)
+
+
+def ac_limit(ac: AcceptanceCheck) -> TimeLimit | None:
+    """The criterion's own declared limit (REQ-107), or ``None`` when it declares none.
+
+    An invalid ``timeout_seconds`` is ``None`` here too — ``steward lint`` is its guard
+    (Decision 6), and a red under it reads "the default", which exposes the bad key."""
+    seconds = valid_timeout(ac.timeout_seconds)
+    if seconds is None:
+        return None
+    return TimeLimit(seconds, f"`timeout_seconds` on {ac.id or 'its criterion'}")
+
+
+def ac_time_limits(acs) -> tuple[tuple[str, TimeLimit], ...]:
+    """``Step.time_limits`` for the commands of ``acs`` — only the declared ones."""
+    pairs: list[tuple[str, TimeLimit]] = []
+    for ac in acs:
+        limit = ac_limit(ac)
+        if limit is not None and ac.test:
+            pairs.append((ac.test, limit))
+    return tuple(pairs)
 
 
 class ReqVerifier:
@@ -64,17 +95,15 @@ class ReqVerifier:
     def __init__(
         self,
         cwd: str | None = None,
-        timeout: float = 1800.0,
         full_suite: str | None = None,
         python: str | None = None,
         exclude_nodeids: tuple[str, ...] = (),
     ):
         self.cwd = cwd
-        self.timeout = timeout
         self.full_suite = full_suite
         self.python = python
         self.exclude_nodeids = tuple(exclude_nodeids)
-        self._inner = CommandVerifier(cwd=cwd, timeout=timeout)
+        self._inner = CommandVerifier(cwd=cwd)
 
     def verify(self, step: Step) -> tuple[bool, str]:
         # Non-delivering steps (none in the REQ profile after REQ-029, but a generic/phase-
@@ -102,7 +131,7 @@ class ReqVerifier:
 
         details: list[str] = []
         for cmd in step.verify:
-            ok, detail = self._gate_named(cmd, interpreter)
+            ok, detail = self._gate_named(cmd, interpreter, limit=limit_for(step, cmd))
             details.append(detail)
             if not ok:
                 return False, "\n".join(details)
@@ -116,18 +145,27 @@ class ReqVerifier:
         return True, "\n".join(details)
 
     def _gate_named(
-        self, cmd: str, interpreter: str, env: dict[str, str] | None = None
+        self,
+        cmd: str,
+        interpreter: str,
+        env: dict[str, str] | None = None,
+        limit: TimeLimit | None = None,
     ) -> tuple[bool, str]:
         """A named acceptance test passes only if it collected and every test *passed*.
 
         AC1: a skip fails. AC2: zero collected fails. A non-pytest command (no per-test
         signal) falls back to exit-code semantics. ``env`` overlays the child environment
         (REQ-075 AC3: an ``artifact`` grading command receives ``DEVSTEWARD_EVIDENCE_DIR``).
+        ``limit`` is the criterion's time limit (REQ-107); ``None`` runs under the default. A
+        timeout is decided **before** zero collection — it is reported as a timeout.
         """
+        limit = limit or default_limit()
         resolved = _rebind_interpreter(cmd, interpreter)
         if not _is_pytest_command(resolved):
-            return self._exit_code(cmd, resolved, env=env)
-        o = _pytest_outcome(resolved, self.cwd, self.timeout, env=env)
+            return self._exit_code(cmd, resolved, env=env, limit=limit)
+        o = _pytest_outcome(resolved, self.cwd, limit, env=env, label=cmd)
+        if o.timed_out:
+            return False, f"[timeout] {cmd}\n    {o.tail}"
         head = f"[{o.returncode}] {cmd}"
         if o.collected == 0:
             return (
@@ -164,19 +202,13 @@ class ReqVerifier:
             resolved += "".join(
                 f" --deselect {shlex.quote(nid)}" for nid in self.exclude_nodeids
             )
-        try:
-            proc = subprocess.run(
-                resolved,
-                shell=True,
-                cwd=self.cwd,
-                capture_output=True,
-                text=True,
-                timeout=self.timeout,
-            )
-        except subprocess.TimeoutExpired:
-            return False, f"timeout: full suite ({self.full_suite})"
+        limit = default_limit(FULL_SUITE_LIMIT_SOURCE)
+        proc = run_gate_command(resolved, cwd=self.cwd, limit=limit)
+        if proc.timed_out:
+            label = f"full suite ({self.full_suite})"
+            return False, f"[timeout] {label}\n    {timeout_detail(label, proc, limit)}"
         if proc.returncode != 0:
-            tail = "\n    ".join((proc.stdout + proc.stderr).strip().splitlines()[-3:])
+            tail = "\n    ".join(proc.output.strip().splitlines()[-3:])
             return (
                 False,
                 f"[{proc.returncode}] full suite ({self.full_suite}) — suite not clean"
@@ -185,24 +217,21 @@ class ReqVerifier:
         return True, f"[0] full suite clean ({self.full_suite})"
 
     def _exit_code(
-        self, cmd: str, resolved: str, env: dict[str, str] | None = None
+        self,
+        cmd: str,
+        resolved: str,
+        env: dict[str, str] | None = None,
+        limit: TimeLimit | None = None,
     ) -> tuple[bool, str]:
         """Exit-code fallback for a non-pytest named command (no per-test outcomes).
 
-        ``env`` overlays the child environment (REQ-075 AC3)."""
-        try:
-            proc = subprocess.run(
-                resolved,
-                shell=True,
-                cwd=self.cwd,
-                capture_output=True,
-                text=True,
-                timeout=self.timeout,
-                env=_subprocess_env(env),
-            )
-        except subprocess.TimeoutExpired:
-            return False, f"timeout: {cmd}"
-        tail = "\n    ".join((proc.stdout + proc.stderr).strip().splitlines()[-3:])
+        ``env`` overlays the child environment (REQ-075 AC3); ``limit`` is its time limit
+        (REQ-107), the default when ``None``."""
+        limit = limit or default_limit()
+        proc = run_gate_command(resolved, cwd=self.cwd, limit=limit, env=env)
+        if proc.timed_out:
+            return False, f"[timeout] {cmd}\n    {timeout_detail(cmd, proc, limit)}"
+        tail = "\n    ".join(proc.output.strip().splitlines()[-3:])
         detail = (
             f"[{proc.returncode}] {cmd} "
             f"(not a pytest command — per-test outcomes unavailable)\n    {tail}"

@@ -42,7 +42,7 @@ from ...core.verify import (
     resolve_test_interpreter,
 )
 from .reqfile import ReqFile, load_reqs
-from .verify import ReqVerifier
+from .verify import ReqVerifier, ac_limit, ac_time_limits
 
 EVIDENCE_DIRNAME = "evidence"
 
@@ -260,6 +260,7 @@ class ReqValidateRoutine:
             id=f"{req.id}:validate",
             command=f"/system-test {req.id}",
             verify=tuple(c.test for c in req.acceptance if c.check == "artifact"),
+            time_limits=ac_time_limits(req.acceptance),
             title=f"{req.title} — validate (re-run)",
             req=req.id,
             phase="validate",
@@ -905,7 +906,10 @@ class ReqValidateRoutine:
         # any inherited value — the defined channel that kills the ambient-export leak class.
         grading_env = {EVIDENCE_ENV_VAR: str(evidence_dir)}
         for ac in artifact_acs:
-            ok, detail = gate._gate_named(ac.test, interpreter, env=grading_env)
+            # REQ-107: the AC's own `timeout_seconds`, else the default.
+            ok, detail = gate._gate_named(
+                ac.test, interpreter, env=grading_env, limit=ac_limit(ac)
+            )
             results.append({"ac": ac.id, "check": "artifact", "ok": ok, "detail": detail})
             if not ok:
                 all_green = False

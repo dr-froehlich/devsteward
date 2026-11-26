@@ -18,14 +18,120 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from .model import Step
+from .model import Step, TimeLimit
+
+#: REQ-107 Decision 3 — the **one** default time limit of a gate command, in seconds. It
+#: applies to every gate command without a ``timeout_seconds`` of its own, the full suite
+#: included. There is no recorded rationale for the value (it came with the bootstrap commit);
+#: the owner chose to keep it on 2026-11-26. Read at call time — never bound into a default
+#: argument — so this name is the single place it lives.
+DEFAULT_GATE_TIMEOUT = 1800
+
+#: The source text of the default limit, as a timeout's red repeats it (REQ-107 Decision 5):
+#: it names the key that raises the limit, so the red itself makes the limit discoverable.
+DEFAULT_LIMIT_SOURCE = (
+    "the default — declare `timeout_seconds` on the acceptance criterion to raise it"
+)
+
+
+def valid_timeout(value: object) -> int | None:
+    """``value`` when it is a usable ``timeout_seconds`` — a positive whole number — else
+    ``None`` (REQ-107 Decision 6). ``True`` is not a number of seconds, though Python's
+    ``bool`` subclasses ``int``."""
+    if type(value) is int and value > 0:
+        return value
+    return None
+
+
+def default_limit(source: str = DEFAULT_LIMIT_SOURCE) -> TimeLimit:
+    """The engine's default limit (:data:`DEFAULT_GATE_TIMEOUT`), with its source text."""
+    return TimeLimit(DEFAULT_GATE_TIMEOUT, source)
+
+
+def limit_for(step: Step, cmd: str) -> TimeLimit:
+    """The limit ``cmd`` runs under in ``step``: its declared one, else the default."""
+    for declared_cmd, limit in step.time_limits:
+        if declared_cmd == cmd:
+            return limit
+    return default_limit()
+
+
+@dataclass(frozen=True)
+class GateRun:
+    """What one gate command did: exit code, combined output, and whether it hit its limit."""
+
+    returncode: int
+    output: str
+    timed_out: bool
+    elapsed: float
+
+
+def _kill_group(proc: subprocess.Popen) -> None:
+    """SIGKILL ``proc``'s whole process group, then reap ``proc`` (REQ-025 Decision 7's kill,
+    applied to gate commands by REQ-107 Decision 4). The pipes are closed, never drained: a
+    process that left the group (``setsid``) could hold them open and hang the engine."""
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+    proc.wait()
+    for stream in (proc.stdout, proc.stderr):
+        if stream is not None:
+            stream.close()
+
+
+def run_gate_command(
+    cmd: str, *, cwd: str | None, limit: TimeLimit, env: dict[str, str] | None = None
+) -> GateRun:
+    """Run one gate command under ``limit``; on timeout stop it **with everything it started**.
+
+    The command leads a new session of its own (``start_new_session=True``, as REQ-025
+    Decision 8 does for ``claude``), so its process group is exactly the tree it started, and a
+    timeout kills that group. Every way the engine runs a gate command comes through here
+    (REQ-107 Decision 4). Leaving the engine any other way while the command runs — Ctrl-C, the
+    stop controller's exit — kills the group too, so the new session never orphans a gate.
+    A process the command deliberately detaches into a session of its own escapes the group;
+    such a test owns its own cleanup (REQ-107 Notes)."""
+    start = time.monotonic()
+    proc = subprocess.Popen(
+        cmd,
+        shell=True,
+        cwd=cwd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=_subprocess_env(env),
+        start_new_session=True,
+    )
+    try:
+        out, err = proc.communicate(timeout=limit.seconds)
+    except subprocess.TimeoutExpired:
+        _kill_group(proc)
+        return GateRun(124, "", True, time.monotonic() - start)
+    except BaseException:
+        _kill_group(proc)
+        raise
+    return GateRun(proc.returncode, (out or "") + (err or ""), False, time.monotonic() - start)
+
+
+def timeout_detail(cmd: str, run: GateRun, limit: TimeLimit) -> str:
+    """The one wording of a timeout's red (REQ-107 Decision 5): it says the command timed
+    out and names the command, the elapsed seconds, the limit and where the limit came from."""
+    return (
+        f"timed out: {cmd} — stopped after {run.elapsed:.1f} s at its limit of "
+        f"{limit.seconds:g} s, from {limit.source}; the command and every process it started "
+        f"were stopped"
+    )
+
 
 # A leading ``python``/``python3`` token in an acceptance command. REQ authors write
 # ``python -m pytest …``, but the engine's runtime env may have no bare ``python`` on PATH
@@ -202,7 +308,9 @@ class Outcome:
     """Per-test counts parsed from a pytest run's JUnit XML.
 
     ``parsed`` records whether the XML was produced and read; an unparsed run that exited
-    non-zero (usage/collection error) reports ``collected == 0``.
+    non-zero (usage/collection error) reports ``collected == 0``. ``timed_out`` (REQ-107)
+    marks a run stopped at its limit — its zero counts mean nothing, and ``tail`` carries the
+    timeout detail; a caller decides it **before** the zero-collection rule.
     """
 
     collected: int
@@ -213,6 +321,7 @@ class Outcome:
     returncode: int
     tail: str
     parsed: bool
+    timed_out: bool = False
 
 
 def _subprocess_env(env: dict[str, str] | None) -> dict[str, str] | None:
@@ -227,27 +336,28 @@ def _subprocess_env(env: dict[str, str] | None) -> dict[str, str] | None:
 
 
 def _pytest_outcome(
-    cmd: str, cwd: str | None, timeout: float, env: dict[str, str] | None = None
+    cmd: str, cwd: str | None, limit: TimeLimit, env: dict[str, str] | None = None,
+    label: str | None = None,
 ) -> Outcome:
     """Run a pytest command with an injected ``--junitxml`` and parse per-test counts.
 
     Exit code 0 cannot tell a pass from a skip (both exit 0) or a zero-collection from a
     real pass; the built-in JUnit XML can. No plugin/dependency is added — ``--junitxml``
     and ``junit_family=xunit2`` ship with pytest. ``env`` overlays the child environment
-    (REQ-075 AC3: the engine hands the grading test its evidence dir).
+    (REQ-075 AC3: the engine hands the grading test its evidence dir). ``label`` is the
+    command as the REQ wrote it, for a timeout's red (defaults to ``cmd``).
     """
     fd, xml_path = tempfile.mkstemp(suffix=".xml", prefix="devsteward-junit-")
     os.close(fd)
     try:
         full = f"{cmd} --junitxml={shlex.quote(xml_path)} -o junit_family=xunit2"
-        try:
-            proc = subprocess.run(
-                full, shell=True, cwd=cwd, capture_output=True, text=True, timeout=timeout,
-                env=_subprocess_env(env),
+        proc = run_gate_command(full, cwd=cwd, limit=limit, env=env)
+        if proc.timed_out:
+            return Outcome(
+                0, 0, 0, 0, 0, proc.returncode,
+                timeout_detail(label or cmd, proc, limit), parsed=False, timed_out=True,
             )
-        except subprocess.TimeoutExpired:
-            return Outcome(0, 0, 0, 0, 0, 124, f"timeout: {cmd}", parsed=False)
-        tail = "\n    ".join((proc.stdout + proc.stderr).strip().splitlines()[-3:])
+        tail = "\n    ".join(proc.output.strip().splitlines()[-3:])
         collected = passed = skipped = failed = errors = 0
         parsed = False
         if os.path.exists(xml_path) and os.path.getsize(xml_path) > 0:
@@ -274,9 +384,8 @@ def _pytest_outcome(
 class CommandVerifier:
     """Run each of a step's ``verify`` commands; all must exit 0."""
 
-    def __init__(self, cwd: str | None = None, timeout: float = 1800.0):
+    def __init__(self, cwd: str | None = None):
         self.cwd = cwd
-        self.timeout = timeout
 
     def verify(self, step: Step) -> tuple[bool, str]:
         if not step.verify:
@@ -284,18 +393,13 @@ class CommandVerifier:
             return True, "no acceptance tests declared (marker trust)"
         details: list[str] = []
         for cmd in step.verify:
-            try:
-                proc = subprocess.run(
-                    _resolve_interpreter(cmd, self.cwd),
-                    shell=True,
-                    cwd=self.cwd,
-                    capture_output=True,
-                    text=True,
-                    timeout=self.timeout,
-                )
-            except subprocess.TimeoutExpired:
-                return False, f"timeout: {cmd}"
-            tail = (proc.stdout + proc.stderr).strip().splitlines()[-3:]
+            limit = limit_for(step, cmd)
+            proc = run_gate_command(
+                _resolve_interpreter(cmd, self.cwd), cwd=self.cwd, limit=limit
+            )
+            if proc.timed_out:
+                return False, timeout_detail(cmd, proc, limit)
+            tail = proc.output.strip().splitlines()[-3:]
             details.append(f"[{proc.returncode}] {cmd}\n    " + "\n    ".join(tail))
             if proc.returncode != 0:
                 return False, "\n".join(details)

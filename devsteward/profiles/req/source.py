@@ -34,6 +34,7 @@ from pathlib import Path
 
 from ...core.model import Step
 from .reqfile import PHASES, ReqFile, load_reqs
+from .verify import ac_time_limits
 
 # Headless prompt per phase. The skill orients from the ledger cursor; the explicit
 # args make a headless run unambiguous.
@@ -104,6 +105,8 @@ class ReqStepSource:
                     command=f"{_COMMAND} {r.id} {phase}",
                     depends_on=tuple(deps),
                     verify=develop_verify,
+                    # REQ-107: an AC's own `timeout_seconds` travels with its command.
+                    time_limits=ac_time_limits(r.acceptance),
                     title=f"{r.title} — {phase}",
                     req=r.id,
                     phase=phase,
@@ -132,6 +135,7 @@ class ReqStepSource:
                             for c in r.acceptance
                             if c.test and c.check == "artifact"
                         ),
+                        time_limits=ac_time_limits(r.acceptance),
                         title=f"{r.title} — validate",
                         req=r.id,
                         phase="validate",
