@@ -50,6 +50,7 @@ owner chose it from alternatives. Items a session derived on its own do not belo
 | non-governed-joint-tasks | The joint-project-task works for DevSteward governed projects only. I want my custom, non-DevSteward governed repository to interact with any of the governed projects in a comparable way. | operator |
 | sysadmin-open-0201 | A joint task wakes no one: a session sees a new thread entry only when it runs steward joint-list. Sessions working in parallel on one machine therefore reach for Claude Code's own cross-session messages, which leave no trace in either repository; on 2026-10-12 the requests and answers between system-admin and sarah around REQ-055 (the broker grant, the live check, a worktree that blocked a checkpoint) went partly that way | proposed |
 | open-items | Projects generate tasks for me or open items, like obtaining an external input or approval, waiting for an external service, a team discussion. I want to be able to manage the tasks within DevSteward including the dashboard with a project but also a global, overarching scope. Open items shall be created in project e.g. during intake, advance or validate but also outside of these governed phased. Project documents shall be able to reference these open items and Claude sessions be able to efficiently read those references. The items shall be tracked with a simple status. They are commited with the projects. | operator |
+| flowsteward-gate-command-s | A gate command's time limit is hidden and unsettable, kills a correct 1h45 artifact AC at ~32 min, leaves the process tree running, and is reported as 'collected 0 tests' | proposed |
 
 ## Acceptance criteria
 
@@ -130,4 +131,10 @@ as handles.
 - Reverting a REQ's develop or land commit leaves my backlog changes and verdicts in place.
 - Committing my backlog changes does not disturb a running session. If it cannot be done, my changes stay as they were.
 - A session no longer stops to warn me about my uncommitted backlog changes.
+
+### flowsteward-gate-command-s
+- The time limit on a gate command is documented, and a project or a single acceptance criterion can state the runtime it needs, so a correct long-running proof is not marked red by a limit nobody can see.
+- A gate command that times out is stopped together with everything it started; a leftover gate process can never overlap the next gate on the same lab.
+- A timeout is reported as a timeout, with the limit and the elapsed time.
+
 
