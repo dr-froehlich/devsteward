@@ -315,9 +315,13 @@ typed the command. The four lanes:
 
   `timeout_seconds` must be a positive whole number (`steward lint` refuses `0`, `-5`, `1.5`,
   `"2h"`, `true`). It applies wherever that criterion's command runs: the develop gate, the land
-  self-check, and every validation, `steward repeat` included. There is no per-project limit
-  and no limit setting for the full suite: every other command keeps the 30-minute protection
-  against a hang. A command that reaches its limit is **stopped together with every process it
+  self-check, and every validation, `steward repeat` included. The full suite is the exception:
+  it has no limit setting of its own and runs as a whole under the default. A `regression` or
+  `live` test also runs inside it, in its own REQ's develop and in every later one, so a
+  `regression`/`live` proof that needs more than 30 min cannot pass. A proof that long belongs in
+  `artifact`: it runs once, in `validate`, and its `timeout_seconds` applies in full. There is
+  no per-project limit: every other command keeps the 30-minute protection against a hang. A
+  command that reaches its limit is **stopped together with every process it
   started**. Each gate command runs in a process group of its own, and the engine kills that
   group, so nothing is left running against a shared lab when the red is recorded. A process
   your test deliberately detaches into a session of its own (`setsid`, a daemonizing server)
