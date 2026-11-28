@@ -52,6 +52,7 @@ owner chose it from alternatives. Items a session derived on its own do not belo
 | open-items | Projects generate tasks for me or open items, like obtaining an external input or approval, waiting for an external service, a team discussion. I want to be able to manage the tasks within DevSteward including the dashboard with a project but also a global, overarching scope. Open items shall be created in project e.g. during intake, advance or validate but also outside of these governed phased. Project documents shall be able to reference these open items and Claude sessions be able to efficiently read those references. The items shall be tracked with a simple status. They are commited with the projects. | operator |
 | flowsteward-gate-command-s | A gate command's time limit is hidden and unsettable, kills a correct 1h45 artifact AC at ~32 min, leaves the process tree running, and is reported as 'collected 0 tests' | proposed |
 | session-status | If I run several Claude Code sessions on this WSL2 box in parallel, I want an aggregate status view in devboard and to see which session waits for input. | operator |
+| bell-reaches-system-test | When a joint-task message rings the other project's running session, I want only my working session there to be rung, never a System-Test session that has to stay separate from other work. On 2026-11-28 the bell reached FlowSteward's REQ-179 System-Test session, which Claude Code lists as interactive like any attended session. | proposed |
 
 ## Acceptance criteria
 
