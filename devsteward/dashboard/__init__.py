@@ -10,6 +10,8 @@ Two halves, split on purpose:
   extra): routes that render the model and form handlers that call the **same** verb
   functions the CLI calls (:mod:`devsteward.verbs`, :mod:`devsteward.profiles.req.backlog`).
   It never spawns a Claude session and never runs a batch verb (Decision 5).
+* :mod:`devsteward.dashboard.sessions` — the overview's Claude Code sessions panel (REQ-108),
+  read from ``claude agents --json``: the one ``claude`` command the dashboard runs, as a read.
 """
 
 #: The install hint ``steward dashboard`` prints when the extra is missing (Decision 3).

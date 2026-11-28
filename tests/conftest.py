@@ -261,3 +261,17 @@ def write_index(req_dir: Path, rows: list[tuple[str, str, str, str]]):
     for rid, title, status, deps in rows:
         lines.append(f"| {rid} | {title} | {status} | [{rid}]({rid}.md) | {deps or '–'} |")
     (req_dir / "REQUIREMENTS_INDEX.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def fake_claude(bin_dir: Path, body: str = "echo '[]'") -> Path:
+    """Write an executable ``claude`` shim into ``bin_dir`` running the ``sh`` ``body``.
+
+    The dashboard's overview runs ``claude agents --json`` (REQ-108); a test that loads the
+    overview puts this first on PATH so the gate never reads the owner's real sessions. The
+    default answers with an empty session list.
+    """
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    shim = bin_dir / "claude"
+    shim.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+    shim.chmod(0o755)
+    return shim

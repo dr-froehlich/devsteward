@@ -1,8 +1,28 @@
 {% extends "base.html" %}
 {% block title %}DevSteward — projects{% endblock %}
+{# REQ-108 Decision 5: only the overview reloads itself, by declaration — no JavaScript. #}
+{% block head %}<meta http-equiv="refresh" content="60">{% endblock %}
 {% block crumbs %}<span class="root">{{ root }}</span>{% endblock %}
 {% block body %}
 <h1>Projects</h1>
+
+<h2>Claude Code sessions{% if not sessions.error %} <span class="badge">{{ sessions.rows|length }}</span>{% endif %}
+  <span class="muted small">— this page reloads every 60 s</span></h2>
+{% if sessions.error %}<p class="err">Cannot list the sessions: {{ sessions.error }}</p>
+{% elif sessions.rows %}
+<table>
+  <tr><th>Folder</th><th>Name</th><th>Status</th><th>Waiting for</th><th class="right">In status</th></tr>
+  {% for s in sessions.rows %}
+  <tr>
+    <td class="mono">{% if s.project %}<a href="{{ url_for('project', name=s.project) }}">{{ s.folder }}</a>{% else %}{{ s.folder }}{% endif %}</td>
+    <td class="mono small">{{ s.name }}</td>
+    <td class="st-{{ s.status }} nowrap">{{ s.status }}</td>
+    <td>{{ s.waiting_for or "" }}</td>
+    <td class="right nowrap">{{ s.duration }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}<p class="muted">No Claude Code session is running.</p>{% endif %}
 
 <h2>Needs me <span class="badge">{{ needs|length }}</span></h2>
 {% if needs %}

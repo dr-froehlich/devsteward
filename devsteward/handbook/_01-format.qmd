@@ -171,8 +171,10 @@ its own requirements and then satisfying them.
 The same operations — and the recovery verbs of @sec-engine — are also on the **status
 dashboard** (`steward dashboard`, REQ-097): one local page over every stamped project on the
 box, showing each project's steward status and git facts, what waits on the operator, the
-backlog with its derived states, and the REQs read-only. Its buttons call the same functions
-as the verbs, with the same refusals, and it never spawns a session.
+backlog with its derived states, and the REQs read-only. Above all of it, the overview lists
+every Claude Code session on the box with its status and what it waits for (REQ-108), read
+from `claude agents --json`, and reloads itself every 60 s. Its buttons call the same
+functions as the verbs, with the same refusals, and it never spawns a session.
 
 ### Two verdicts, and why one of them cannot fail a REQ
 

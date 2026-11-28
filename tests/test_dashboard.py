@@ -29,7 +29,7 @@ from devsteward.core.model import Decision, StepStatus
 from devsteward.dashboard import INSTALL_HINT, model
 from devsteward.profiles.req import backlog as bl
 
-from conftest import write_index, write_req
+from conftest import fake_claude, write_index, write_req
 
 _REPO = Path(__file__).resolve().parent.parent
 
@@ -179,8 +179,12 @@ def root(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def client(root: Path):
+def client(root: Path, tmp_path: Path, monkeypatch):
     from devsteward.dashboard.app import create_app
+
+    # The overview lists Claude Code sessions (REQ-108): an empty fake, never the real list.
+    fake_claude(tmp_path / "fake-claude")
+    monkeypatch.setenv("PATH", f"{tmp_path / 'fake-claude'}{os.pathsep}{os.environ['PATH']}")
 
     template = (_package_templates() / "docs" / "BACKLOG.md").read_text(encoding="utf-8")
     app = create_app(root, templates_root=_package_templates(), backlog_template=template)

@@ -4,7 +4,10 @@ Routes render :mod:`devsteward.dashboard.model`; form handlers call the **same**
 the CLI verbs call — :mod:`devsteward.verbs` for the ledger state changes and
 :mod:`devsteward.profiles.req.backlog` for the backlog — and flash the result or the
 refusal. Nothing here spawns a Claude session or runs ``steward run``/``advance``/
-``validate`` (Decision 5); a session command is shown to the operator as text to run.
+``validate`` (Decision 5); a session command is shown to the operator as text to run. The
+one ``claude`` command the app ever runs is the overview's read of ``claude agents --json``
+(:mod:`devsteward.dashboard.sessions`, REQ-108 Decision 2); the project page and every action
+run none.
 
 The app binds to loopback only (Decision 4): ``create_app`` builds it, ``steward dashboard``
 serves it on ``127.0.0.1``.
@@ -27,7 +30,7 @@ from .. import verbs
 from ..core.errors import StewardError
 from ..lifecycle import LifecycleError
 from ..profiles.req import backlog as bl
-from . import model
+from . import model, sessions
 
 #: Every request — page load or submit — is handled under this one lock, from the first file
 #: it reads until its response is rendered (REQ-106): one operator, one request at a time, the
@@ -80,7 +83,11 @@ def create_app(root: Path, *, templates_root: Path | None = None,
     app.config["DASHBOARD_ROOT"] = Path(root).resolve()
     app.config["TEMPLATES_ROOT"] = templates_root
     app.config["BACKLOG_TEMPLATE"] = backlog_template
+    app.config["SESSIONS_TIMEOUT"] = sessions.TIMEOUT_SECONDS
     app.jinja_env.globals["MARKS"] = model.MARKS
+    # REQ-108 Decision 3: how long each session has been in its status, as this process saw
+    # it. Requests run one at a time under the lock below, so the tracker needs none of its own.
+    tracker = sessions.Tracker()
 
     inner = app.wsgi_app
 
@@ -120,12 +127,16 @@ def create_app(root: Path, *, templates_root: Path | None = None,
     @app.get("/")
     def overview():
         refs = _refs()
+        panel = sessions.read_panel(
+            tracker, {r.name: r.root for r in refs if r.stamped},
+            timeout=app.config["SESSIONS_TIMEOUT"],
+        )
         projects = [model.load_project(r, app.config["TEMPLATES_ROOT"]) for r in refs if r.stamped]
         unstamped = [r for r in refs if not r.stamped]
         needs = [a for p in projects for a in p.attention]
         return render_template(
-            "overview.html", root=app.config["DASHBOARD_ROOT"], projects=projects,
-            unstamped=unstamped, needs=needs,
+            "overview.html", root=app.config["DASHBOARD_ROOT"], sessions=panel,
+            projects=projects, unstamped=unstamped, needs=needs,
         )
 
     @app.get("/p/<name>")

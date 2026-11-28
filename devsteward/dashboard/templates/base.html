@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}DevSteward{% endblock %}</title>
+{% block head %}{% endblock %}
 <style>
   :root { --bg:#fafaf7; --fg:#1d1d1b; --muted:#6b6b66; --line:#e2e2dc; --card:#ffffff;
           --ok:#1f7a3a; --warn:#a86a00; --err:#b3261e; --info:#0b5fa5; --mag:#8a2c8a; --code:#f1f1ec; }
@@ -26,6 +27,7 @@
   .b-open { background:#fff4d6; color:#7a4e00; } .b-in-progress { background:#e2f0ff; color:#0b4a80; }
   .b-attempted { background:#f3e3f3; color:#6d216d; } .b-accepted { background:#dff3e4; color:#155f2b; }
   .b-held { background:#f3e3f3; color:#6d216d; } .b-retired { background:#e8e8e4; color:#555; }
+  .st-waiting { color:var(--warn); font-weight:600; } .st-busy { color:var(--info); } .st-idle { color:var(--muted); }
   .k-decision { color:var(--warn); } .k-failed { color:var(--err); } .k-validation { color:var(--info); } .k-attended { color:var(--mag); }
   .flash { padding:.5rem .8rem; border-radius:6px; margin:.4rem 0 .8rem; border:1px solid; white-space:pre-wrap; }
   .flash.ok { background:#eaf7ee; border-color:#bfe3cb; color:#155f2b; } .flash.error { background:#fdecea; border-color:#f3b9b3; color:#7a1d17; }

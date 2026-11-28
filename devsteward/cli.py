@@ -511,12 +511,14 @@ def status() -> None:
 def dashboard(root: Path | None, port: int) -> None:
     """Serve the status dashboard over every stamped project under --root (REQ-097).
 
-    One local page per box: each project's steward status and git facts, what waits on
-    you across all of them, each project's backlog with its derived states, and its REQs
-    (read-only). State changes on the page — repeat, rework, activate,
-    a decision answer, the backlog verdicts and edits — call the same functions the CLI
-    verbs call, with the same refusals. The page never spawns a Claude session: a session
-    command is shown for you to run in a shell.
+    One local page per box: every Claude Code session running on this box with its folder,
+    status, waiting reason and time in status (read from `claude agents --json`, the one
+    `claude` command the dashboard runs), each project's steward status and git facts, what
+    waits on you across all of them, each project's backlog with its derived states, and its
+    REQs (read-only). The overview reloads itself every 60 s. State changes on the page —
+    repeat, rework, activate, a decision answer, the backlog verdicts and edits — call the
+    same functions the CLI verbs call, with the same refusals. The page never spawns a Claude
+    session: a session command is shown for you to run in a shell.
 
     Binds to 127.0.0.1 only. Needs the `dashboard` extra (flask, markdown); without it this
     verb exits non-zero naming the install command.

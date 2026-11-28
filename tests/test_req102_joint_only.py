@@ -23,7 +23,7 @@ from devsteward.config import load_config
 from devsteward.core.ledger import Ledger
 from devsteward.profiles.req import joint
 
-from conftest import write_req
+from conftest import fake_claude, write_req
 
 
 # -- fixtures --------------------------------------------------------------------------------
@@ -160,8 +160,11 @@ def test_joining_writes_only_the_declaration_and_the_req_workflow_leaves_it_alon
 # -- AC2 -----------------------------------------------------------------------------------
 
 
-def test_the_dashboard_lists_a_joint_only_participant_without_req_sections(box):
+def test_the_dashboard_lists_a_joint_only_participant_without_req_sections(box, tmp_path, monkeypatch):
     pytest.importorskip("flask")  # the `dashboard` extra is a declared requirement of this gate
+    # The overview lists Claude Code sessions (REQ-108): an empty fake, never the real list.
+    fake_claude(tmp_path / "fake-claude")
+    monkeypatch.setenv("PATH", f"{tmp_path / 'fake-claude'}{os.pathsep}{os.environ['PATH']}")
     from devsteward.dashboard import model
     from devsteward.dashboard.app import create_app
 

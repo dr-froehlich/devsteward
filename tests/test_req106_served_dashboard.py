@@ -33,7 +33,7 @@ from devsteward.cli import main
 from devsteward.config import load_config
 from devsteward.core.ledger import Ledger
 
-from conftest import write_index, write_req
+from conftest import fake_claude, write_index, write_req
 
 pytest.importorskip("flask")  # the `dashboard` extra is a declared requirement of this gate
 
@@ -104,12 +104,15 @@ def served(tmp_path: Path):
     for name in PROJECTS:
         _stamp(base / name)
     port = _free_port()
+    # The overview lists Claude Code sessions (REQ-108): an empty fake, never the real list.
+    fake_claude(tmp_path / "fake-claude")
     log = (tmp_path / "server.log").open("w")  # a file, never a pipe: a full pipe stalls the server
     proc = subprocess.Popen(
         [sys.executable, "-c", "from devsteward.cli import main; main()",
          "dashboard", "--root", str(base), "--port", str(port)],
         cwd=REPO, stdout=log, stderr=subprocess.STDOUT,
-        env={**os.environ, "PYTHONPATH": str(REPO)},
+        env={**os.environ, "PYTHONPATH": str(REPO),
+             "PATH": f"{tmp_path / 'fake-claude'}{os.pathsep}{os.environ['PATH']}"},
     )
     try:
         deadline = time.monotonic() + 20
