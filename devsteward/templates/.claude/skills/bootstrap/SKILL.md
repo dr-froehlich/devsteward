@@ -12,13 +12,26 @@ has `{{PLACEHOLDER}}` tokens. You make it a living project.
 
 Use `AskUserQuestion`. Establish:
 
-- **Project name** and one-paragraph **purpose** (this becomes REQ-001).
-- **Who it serves** and the single **north-star outcome**.
+- **Project name** and a one-paragraph **description** of what the project is for (it
+  goes into `CLAUDE.md` and REQ-001's Context).
+- **The north star** (REQ-001) — the project's long-term direction, in four parts: **who it
+  serves**, **what they need**, the **benefits** it brings them, and its **purpose**.
 - **Stack** (language, framework, key libraries).
 - **Build command** and **test command** (exact shell invocations).
 - Any **localization** needs (which languages; remember: code English, UI isolated).
 
-Interrogate like `/intake` does — a vague north star poisons everything downstream.
+**Interview the direction, and keep it open on the path.** Sharpen the north star by asking
+whose needs, which benefits, what purpose — until it tells a later session which work belongs
+to the project. Then test it for openness: the direction is right when every path that
+serves those needs, benefits and purpose fits under it, including paths nobody has thought of
+yet. Choosing a path and a first concept is the work of later REQs and backlog items.
+
+**The owner's brief often arrives with a path already in mind** — an interface, a power
+supply, a radio, a platform, a topology, a home for the code, a first concept. Welcome it as
+the **first path to explore**: tell the owner so, keep it in their words, and carry it to the
+close of this skill, where it becomes the project's first `/intake`. REQ-001 records the
+direction that path serves. Word the north star positively, as what the project is for and
+whom it serves.
 
 **Mid-turn explanations are swallowed — put context inside the question (2026-07-17
 marker test).** Text emitted *after a tool result and followed by another tool call* is
@@ -37,13 +50,16 @@ explanation as final text and ask in plain prose, waiting for the reply.
   particular the four doc-path keys (`requirements_dir`, `index_file`, `plans_dir`,
   `concepts_dir`). If this project's `docs/` belongs to a docs generator, point them
   somewhere else **now** and move the stamped scaffolding to match.
-- Co-author **REQ-001** properly: a tight, frozen north star — a compass, not a spec.
+- Co-author **REQ-001** properly: a frozen north star that sets the direction and stays
+  open on the path — a compass, not a spec. Fill its four slots from the interview: who it
+  serves, what they need, the benefits, the purpose.
   Give it `north-star` in its `tags:` — the compass is a **role** the engine reads from
-  that tag (REQ-092), so that when this project's direction changes years from now, the
-  successor can inherit it: the heir declares `supersedes:` the current compass and
-  carries the same tag, and `steward lint` refuses only when retiring the old compass
-  would leave no **live compass** behind. Frozen means never weakened in place — not
-  that REQ-001 holds the role forever.
+  that tag (REQ-092), so that a successor can inherit it: a wider one when this compass
+  turns out to have been written too narrow, or a new one when the project's direction
+  changes. The heir declares `supersedes:` the current compass and carries the same tag,
+  and `steward lint` refuses only when retiring the old compass would leave no **live
+  compass** behind. Frozen means never weakened in place — not that REQ-001 holds the role
+  forever.
 - Update `REQUIREMENTS_INDEX.md` to match.
 
 ## 3. Bring it to life
@@ -69,7 +85,8 @@ explanation as final text and ask in plain prose, waiting for the reply.
 - Confirm with `steward status` that REQ-001 is `done` and **nothing is eligible** — that
   empty board is the sign bootstrap succeeded. If REQ-001 still shows as an eligible
   develop step, the checkpoint did not land.
-- Tell the user the next move: `/intake "<first real idea>"`, then `steward run`.
+- Tell the user the next move: `/intake "<first real idea>"`, then `steward run`. When the
+  brief named a path (§1), that path, in the owner's words, is the first idea.
 
 This skill should not be needed again; day-to-day work is `/intake` + `/advance`.
 

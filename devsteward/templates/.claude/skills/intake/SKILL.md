@@ -39,16 +39,24 @@ seed here is what every later step inherits.
   "…"`, followed by the ring STEWARD.md's *Joint tasks* describes (REQ-103). Its answer
   reaches a later `/advance` or `/intake`, or this session when the requester rings back.
 - Read `CLAUDE.md`, the north star and `REQUIREMENTS_INDEX.md` in the requirements dir.
-  The new REQ must advance the north star or be explicitly scoped against it.
+  The new REQ must advance the north star or be explicitly scoped against it. The north star
+  sets a direction — who the project serves, what they need, the benefits, the purpose — and
+  leaves the path open, so a REQ that chooses a path advances it, and so does one that takes
+  a different path toward the same direction.
+- **A compass can turn out to have been written too narrow.** When its wording leaves out a
+  path that serves its direction (because it recorded a first brief's interface, platform or
+  concept as part of the direction, say), the direction has not changed; the wording has to
+  catch up. Offer the owner a **wider heir**, as below: a north star worded as the direction
+  it sets, under which every existing REQ and every path already planned stays valid.
 - **The north star is a role, not an id (REQ-092).** It starts at `REQ-001.md`, but a
-  project whose direction has changed hands it on: if `REQ-001`'s status is `superseded`
+  project whose compass was widened or whose direction has changed hands it on: if `REQ-001`'s status is `superseded`
   (or `dropped`), follow its `supersedes` chain outward — the REQ declaring
   `supersedes: REQ-001`, then whatever supersedes *that* — to the **live compass**: the
   first heir that is not itself dropped/superseded and carries `north-star` in its `tags:`.
-  Read *that* REQ as the north star; the retired one is history. When this intake is
-  itself the direction change, the new REQ must declare `supersedes:` the current compass
-  **and** carry the `north-star` tag — `steward lint` refuses to let the old compass retire
-  into nothing.
+  Read *that* REQ as the north star; the retired one is history. When this intake widens
+  the compass or changes the direction, the new REQ must declare `supersedes:` the current
+  compass **and** carry the `north-star` tag — `steward lint` refuses to let the old
+  compass retire into nothing.
 - Find the next free id: highest `REQ-NNN` in the index + 1, zero-padded. Ids may carry a
   trailing letter (`REQ-028p`, an umbrella split into sub-parts) — **strip any trailing
   letter before taking the max**, so `REQ-028p` counts as `028`, never `028` + 1 skipped.

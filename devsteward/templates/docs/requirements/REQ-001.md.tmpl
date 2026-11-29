@@ -15,9 +15,15 @@ tags: [north-star]
 
 ## Context
 
-REQ-001 is the frozen north star: the one-paragraph statement of what {{PROJECT_NAME}}
-is for and who it serves. Every later REQ either advances this or is out of scope. It is
-deliberately hard to change — supersede it with a new REQ rather than weakening it.
+REQ-001 is the north star: the long-term direction of {{PROJECT_NAME}}. It names whom the
+project serves, what they need, the benefits it brings them and what it is for, and it leaves
+the solution path open, so that every path toward those needs can serve it. Choosing a path
+and a first concept is the work of later REQs and backlog items. Every later REQ either
+advances this direction or is out of scope.
+
+It is frozen: it changes by being superseded with a new north-star REQ, never by being
+weakened in place — with a wider one when it turns out too narrow, or with a new one when
+the direction changes.
 
 {{PROJECT_DESCRIPTION}}
 
@@ -25,11 +31,16 @@ deliberately hard to change — supersede it with a new REQ rather than weakenin
 
 | # | Decision | Rationale |
 |---|----------|-----------|
-| 1 | {{PROJECT_NAME}} exists to {{NORTH_STAR_GOAL}} | The single reason to build it |
+| 1 | The direction is set by the needs of the people {{PROJECT_NAME}} serves, the benefits it brings them and its purpose; the path toward it stays open | Paths are chosen in later REQs and backlog items, and every one of them can serve this compass |
 
 ## Requirement
 
-{{PROJECT_NAME}} delivers {{NORTH_STAR_OUTCOME}} for {{NORTH_STAR_USER}}.
+{{PROJECT_NAME}} holds to this direction:
+
+- **Who it serves:** {{NORTH_STAR_USERS}}
+- **What they need:** {{NORTH_STAR_NEEDS}}
+- **What it brings them:** {{NORTH_STAR_BENEFITS}}
+- **What it is for:** {{NORTH_STAR_PURPOSE}}
 
 ```yaml acceptance
 - id: AC1
@@ -45,7 +56,8 @@ deliberately hard to change — supersede it with a new REQ rather than weakenin
 ## Notes
 
 Fill the `{{…}}` placeholders during `/bootstrap`. Keep this REQ short — it is a compass,
-not a specification.
+not a specification. A path or a first concept the owner's brief already names becomes the
+project's first `/intake`.
 
 The acceptance criterion deliberately checks **initialization**, not function: on day one
 there is no behaviour to assert, and the north star only ever claimed the project exists

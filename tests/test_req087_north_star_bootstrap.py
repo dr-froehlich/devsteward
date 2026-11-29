@@ -42,9 +42,10 @@ ANSWERS = {
     "STACK": "Python 3.12, pytest.",
     "BUILD_COMMAND": "python -m build",
     "TEST_COMMAND": "python -m pytest",
-    "NORTH_STAR_GOAL": "prove the north star lands at bootstrap",
-    "NORTH_STAR_OUTCOME": "a coherent, initialized project",
-    "NORTH_STAR_USER": "the operator",
+    "NORTH_STAR_USERS": "the operator",
+    "NORTH_STAR_NEEDS": "a project that stands up coherently on day one",
+    "NORTH_STAR_BENEFITS": "a skeleton the engine can land and build on",
+    "NORTH_STAR_PURPOSE": "to prove the north star lands at bootstrap",
 }
 
 PLACEHOLDER = re.compile(r"\{\{([A-Z_]+)\}\}")

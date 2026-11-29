@@ -10,8 +10,12 @@ fail to propagate. DevSteward is the single controlled baseline.
 1. **Requirements are the unit of work.** Each is one file with a machine-readable
    contract (YAML frontmatter + an acceptance block) and rich prose (Context, Decisions,
    Notes). See @sec-format.
-2. **REQ-001 is a frozen north star.** Direction changes by *superseding* it with a new
-   REQ, never by quietly weakening it.
+2. **REQ-001 is a frozen north star.** It sets the project's long-term direction from the
+   needs of the people it serves, the benefits it brings them and its purpose, and it stays
+   open on the solution path: choosing a path and a first concept is the work of later REQs
+   and backlog items. It changes by being *superseded* with a new north-star REQ, never by
+   quietly weakening it — with a wider one when it turns out too narrow, or a new one when
+   the direction changes.
 3. **A dependency DAG orders the work.** `depends_on` makes a REQ eligible only once its
    prerequisites are done. Status is the single `REQUIREMENTS_INDEX.md` ↔ frontmatter pair
    (run `steward status` for live state).

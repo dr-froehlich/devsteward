@@ -25,8 +25,10 @@ red). See the two-driver contract in @sec-workflow.
 ## `/bootstrap` — bring a new project to life
 
 Run once, right after `steward new`, while the scaffolding still has `{{placeholders}}`.
-Interviews for stack + build/test commands, co-authors the frozen **REQ-001** north star,
-fills the placeholders, writes `.devsteward/config.yaml`, makes the first commit, and
+Interviews for stack + build/test commands, co-authors the frozen **REQ-001** north star —
+the project's direction (who it serves, what they need, the benefits, the purpose), open on
+the solution path — and carries any path the owner's brief already names to the first
+`/intake`; fills the placeholders, writes `.devsteward/config.yaml`, makes the first commit, and
 initializes the ledger.
 
 ## `/system-test` — the System Tester (REQ-030)
