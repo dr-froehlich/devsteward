@@ -53,6 +53,8 @@ owner chose it from alternatives. Items a session derived on its own do not belo
 | flowsteward-gate-command-s | A gate command's time limit is hidden and unsettable, kills a correct 1h45 artifact AC at ~32 min, leaves the process tree running, and is reported as 'collected 0 tests' | proposed |
 | session-status | If I run several Claude Code sessions on this WSL2 box in parallel, I want an aggregate status view in devboard and to see which session waits for input. | operator |
 | bell-reaches-system-test | When a joint-task message rings the other project's running session, I want only my working session there to be rung, never a System-Test session that has to stay separate from other work. On 2026-11-28 the bell reached FlowSteward's REQ-179 System-Test session, which Claude Code lists as interactive like any attended session. | proposed |
+| north-star-role | All DevSteward projects had a tendency to extremely narrow down my proposals when the north star is written, and I keep fighting to keep it open, with moderate success. On 2026-11-28 the REQ-001 of THermo-wall-controller took my first brief in as constraints (power path, interfaces, firmware target), so a new path that serves the same vision fell outside it. I want better guidance on the north star in the bootstrap skill and in the manual. I do not want another sanctioned way to alter the north star: we can supersede it with a wider one, the mechanism is there, nothing new needed. | operator |
+| joint-symlinked-project | THermo-wall-controller lives on the Windows drive (C:) and is symlinked into my projects folder beside the other projects, because KiCad cannot operate in the WSL path and that tooling is needed. From there, steward joint-send --to devsteward fails with "no project named devsteward beside THermo-wall-controller", so its joint tasks cannot reach the projects it sits beside (found 2026-11-29 by the THermo-wall-controller session). | proposed |
 
 ## Acceptance criteria
 
@@ -146,6 +148,13 @@ as handles.
 - If possible the view refreshes automatically every 60 s; a manual update is acceptable.
 - The session status is shown at the top, before the needs-me section.
 - Seeing the status is enough.
+
+### north-star-role
+- The north star is the long-term vision for the repo. It sets a direction based on user needs, benefits and a purpose, but remains open on the solution path: it does not prescribe or even narrow down a specific solution and is open to all sides.
+- Narrowing down on a path and an initial concept is done in subsequent REQs and/or backlog items, not in the north star.
+- It is positively worded, rather than exclusive of options.
+- A north star that turns out too narrow is superseded with a wider one. Superseding it with a different one which excludes the existing roadmap would be just as bad.
+
 
 
 
