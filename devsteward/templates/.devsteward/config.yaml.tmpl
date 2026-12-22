@@ -37,7 +37,8 @@ accounts:
 # uses lives HERE and nowhere in its Python — a model id in engine source would tie
 # DevSteward's releases to Anthropic's, and it hid the global default while leaving the
 # per-step overrides configurable. Both levels are visible below; edit them freely, they are
-# yours. Delete `model:` entirely and the engine passes no --model at all, so the session
+# yours. `steward sync` moves these model and effort values when DevSteward's standard changes,
+# unless you changed them: a value you set yourself stays, and sync names it. Delete `model:` entirely and the engine passes no --model at all, so the session
 # uses whatever your installed `claude` defaults to.
 #
 # Each REQ is one `develop` Claude session; a red gate spawns up to two `repair` sessions,

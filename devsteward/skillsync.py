@@ -23,6 +23,10 @@ per-project content (unlike ``CLAUDE.md``/settings, which REQ-036 Decision 1 del
 excludes). This module is pure and git-free; ``templates_root`` is injected so it is testable
 without a real install, and ``steward`` passes the package's bundled ``templates/`` plus the
 project's ``requirements_dir`` (the one tracked artifact the consumer relocates).
+
+The same manifest also records the **model standard** sync last applied (REQ-110). That is not
+an artifact but a handful of values inside the project's own ``config.yaml``; how they are
+judged and edited is :mod:`devsteward.modelstd`'s business.
 """
 
 from __future__ import annotations
@@ -33,6 +37,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
+from . import modelstd
 from .core.ledger import LEDGER_DIRNAME
 
 #: The provenance manifest, committed under ``.devsteward/`` like the ledger (REQ-066:
@@ -71,6 +76,11 @@ REQ_TEMPLATE_KEY = "_templates/req.md"
 DEFAULT_REQUIREMENTS_DIR = "docs/requirements"
 #: Suffix for the backup a forced refresh leaves before overwriting a customized artifact.
 BACKUP_SUFFIX = ".orig"
+#: The manifest key holding the model standard last applied (REQ-110) — the one entry that is
+#: a map of values rather than an artifact's hash.
+MODEL_RECORD_KEY = "model-standard"
+#: How a project behind the model standard is named in the drift list.
+MODEL_DRIFT_NAME = "model standard"
 
 
 class Bucket(str, Enum):
@@ -224,8 +234,8 @@ def legacy_lock_path(root: Path) -> Path:
     return Path(root) / LEDGER_DIRNAME / LEGACY_LOCK_FILENAME
 
 
-def read_lock(root: Path) -> dict[str, str]:
-    """The ``{artifact-key: sha256}`` map, or ``{}`` when no lock exists yet.
+def _read_manifest(root: Path) -> dict:
+    """The whole manifest, or ``{}`` when no lock exists yet.
 
     Reads ``stamped.lock`` if present; otherwise falls back to a legacy ``skills.lock`` so a
     consumer's recorded provenance survives the REQ-066 rename (no project is stranded). The
@@ -240,10 +250,28 @@ def read_lock(root: Path) -> dict[str, str]:
     return dict(data) if isinstance(data, dict) else {}
 
 
-def write_lock(root: Path, mapping: dict[str, str]) -> None:
+def read_lock(root: Path) -> dict[str, str]:
+    """The ``{artifact-key: sha256}`` map — the manifest without the model record."""
+    return {k: v for k, v in _read_manifest(root).items() if k != MODEL_RECORD_KEY}
+
+
+def read_model_record(root: Path) -> dict[str, str] | None:
+    """The model standard sync last applied, or ``None`` when none was recorded (REQ-110)."""
+    record = _read_manifest(root).get(MODEL_RECORD_KEY)
+    return dict(record) if isinstance(record, dict) else None
+
+
+def write_lock(
+    root: Path, mapping: dict[str, str], model_record: dict[str, str] | None = None
+) -> None:
+    """Write the artifact hashes; the model record is kept unless a new one is given."""
+    record = model_record or read_model_record(root)
+    entries: dict = dict(mapping)
+    if record is not None:
+        entries[MODEL_RECORD_KEY] = record
     p = lock_path(root)
     p.parent.mkdir(parents=True, exist_ok=True)
-    body = json.dumps(dict(sorted(mapping.items())), indent=2, sort_keys=True)
+    body = json.dumps(entries, indent=2, sort_keys=True)
     p.write_text(body + "\n", encoding="utf-8")
     # Forward-migrate (Decision 2): once the authoritative ``stamped.lock`` is written, drop
     # the legacy ``skills.lock`` so there is exactly one manifest — no second name to confuse
@@ -298,8 +326,14 @@ def drift(
     templates_root: Path,
     requirements_dir: str = DEFAULT_REQUIREMENTS_DIR,
 ) -> list[Drift]:
-    """Only the non-in-sync artifacts — what ``steward status`` reports."""
-    return [d for d in classify(root, templates_root, requirements_dir) if not d.in_sync]
+    """What ``steward status`` and the dashboard report: the non-in-sync artifacts, and the
+    model standard while a sync would move a value (REQ-110 Decision 10 — a custom value calls
+    for no action, so it is not drift)."""
+    out = [d for d in classify(root, templates_root, requirements_dir) if not d.in_sync]
+    values = modelstd.classify(root, templates_root, read_model_record(root))
+    if any(v.state is modelstd.State.BEHIND for v in values):
+        out.append(Drift(MODEL_DRIFT_NAME, Bucket.STALE))
+    return out
 
 
 # -- seeding & sync -----------------------------------------------------------
@@ -310,13 +344,14 @@ def seed_lock(
     templates_root: Path,
     requirements_dir: str = DEFAULT_REQUIREMENTS_DIR,
 ) -> dict[str, str]:
-    """Record each tracked artifact's source template hash (``steward new`` baseline)."""
+    """Record each tracked artifact's source template hash and the model standard the config
+    was stamped with (``steward new`` baseline)."""
     mapping = {
         art.key: h
         for art in tracked_artifacts(templates_root, requirements_dir)
         if (h := _sha256(Path(templates_root) / art.relpath)) is not None
     }
-    write_lock(root, mapping)
+    write_lock(root, mapping, modelstd.standard(templates_root))
     return mapping
 
 
@@ -327,6 +362,7 @@ class SyncResult:
     refused: list[str] = field(default_factory=list)     # customized, no --force
     unchanged: list[str] = field(default_factory=list)   # in-sync, nothing to do
     backups: dict[str, str] = field(default_factory=dict)  # name → .orig path
+    models: modelstd.ModelSync = field(default_factory=modelstd.ModelSync)  # REQ-110
 
     @property
     def changed(self) -> bool:
@@ -339,6 +375,29 @@ def _refresh(root: Path, templates_root: Path, art: Tracked) -> None:
     dst = Path(root) / art.consumer_relpath
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_bytes(src.read_bytes())
+
+
+def _sync_models(root: Path, templates_root: Path) -> modelstd.ModelSync:
+    """Move the project's standard model values to the current standard (REQ-110).
+
+    The record is refreshed for every value, custom ones included (Decision 5), and only
+    *after* the config is written: a failed edit keeps the old record, so its values are still
+    known to be behind rather than taken for custom ones.
+    """
+    values = modelstd.classify(root, templates_root, read_model_record(root))
+    result = modelstd.ModelSync(
+        custom=[v for v in values if v.state is modelstd.State.CUSTOM]
+    )
+    behind = [v for v in values if v.state is modelstd.State.BEHIND]
+    if behind:
+        try:
+            modelstd.move(root, behind)
+        except modelstd.EditFailed as exc:
+            result.error = str(exc)
+            return result
+        result.moved = behind
+    write_lock(root, read_lock(root), modelstd.standard(templates_root))
+    return result
 
 
 def sync(
@@ -358,7 +417,7 @@ def sync(
     A ``customized``/``both-moved`` artifact is **refused** untouched unless ``force`` is
     given, in which case its current bytes are backed up to ``<name>.orig`` before the
     refresh and the lock is re-recorded (Decision 4 — never a silent clobber, never a prose
-    merge).
+    merge). ``force`` never reaches the model values (REQ-110 Decision 8).
     """
     arts = {a.key: a for a in tracked_artifacts(templates_root, requirements_dir)}
     lock = read_lock(root)
@@ -398,4 +457,5 @@ def sync(
     # file the engine no longer owns. Pruning is bookkeeping only: the consumer's copy on
     # disk is left untouched, theirs to keep or delete.
     write_lock(root, {key: h for key, h in lock.items() if key in arts})
+    result.models = _sync_models(root, templates_root)
     return result

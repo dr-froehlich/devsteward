@@ -46,6 +46,22 @@ your project marks it **customized**, and `sync` then refuses to refresh it — 
 private fork of the manual while the engine moves on. If something here is wrong or missing, say
 so; do not fix it locally.
 
+**The model standard moves with the engine too.** The `model` and `effort` values under `claude:`
+in `.devsteward/config.yaml` (the flat ones and those in `steps.<kind>`) start as the engine's
+standard. When an engine upgrade changes that standard, `steward status` lists `model standard`
+as stale and `steward sync` moves the values, printing each as old → new. Each value is judged
+separately, no other config key is touched, and the change is left uncommitted for you to review
+and commit together with `.devsteward/stamped.lock`.
+
+- **To pin a model or effort,** set the value in `config.yaml`. A value that is not the standard
+  is *custom*: sync keeps it and names it on every run, and `--force` does not change it. A value
+  you delete is custom too and is never filled in. To stay on an *old* standard, let sync move
+  the value once, then set it back; from then on it is a pin.
+- **To return to the standard,** set the value to the one sync prints as the standard (or remove
+  a value the standard does not set).
+
+If sync cannot edit the file safely, it leaves it as it was, says so and exits non-zero.
+
 ## The normal forward path
 
 ```sh
@@ -423,9 +439,9 @@ authoritative flag reference and cannot drift.
 
 | Verb | What it does | Run by / when |
 |---|---|---|
-| `steward status` | The ledger cursor, eligible and blocked steps, parked decisions, and any stamped-artifact drift. The one sanctioned read of the ledger. | You — first thing in every session, and again after every state change. |
+| `steward status` | The ledger cursor, eligible and blocked steps, parked decisions, any stamped-artifact drift, and a model standard that is behind. The one sanctioned read of the ledger. | You — first thing in every session, and again after every state change. |
 | `steward lint` | Schema-validates every REQ, resolves `depends_on`, checks the index ↔ frontmatter pair is in lockstep, requires a test id on every AC. | You — after any edit to a REQ or the index. It must be green before a close. |
-| `steward sync` | Refreshes stale or missing engine-owned stamped artifacts (the bundled skills, this manual, `<requirements_dir>/_templates/req.md`) to byte-match the installed engine. `--force` also replaces a locally edited one, backing yours up to `<name>.orig`. | The operator, or you when asked — after an engine upgrade, or when `status` reports drift. |
+| `steward sync` | Refreshes stale or missing engine-owned stamped artifacts (the bundled skills, this manual, `<requirements_dir>/_templates/req.md`) to byte-match the installed engine. `--force` also replaces a locally edited one, backing yours up to `<name>.orig`. Also moves the `model`/`effort` values under `claude:` in `.devsteward/config.yaml` to the engine's current standard; values your project set itself are kept and named on every run, with or without `--force`. | The operator, or you when asked — after an engine upgrade, or when `status` reports drift. |
 | `steward sync-skills` | Back-compat alias of `sync`, kept so older stamped copies and runbooks that name it keep working. Identical behaviour. | Nobody, in new work — prefer `sync`. |
 
 ### The forward path

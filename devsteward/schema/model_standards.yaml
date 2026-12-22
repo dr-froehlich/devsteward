@@ -1,0 +1,19 @@
+# The model standards DevSteward shipped before `stamped.lock` recorded the applied one
+# (REQ-110 Decision 6). `steward sync` measures a project WITHOUT a record against these.
+#
+# This list is closed: never add to it. Every sync writes the record, and from then on the
+# record is the baseline. The current standard lives in templates/.devsteward/config.yaml.tmpl.
+- shipped: 2026-10-25
+  claude:
+    model: claude-opus-5-5
+    effort: xhigh
+    steps:
+      repair:   {model: claude-sonnet-5, effort: high}
+      validate: {model: claude-opus-5-5, effort: medium}
+- shipped: 2026-12-22
+  claude:
+    model: claude-opus-5-6
+    effort: xhigh
+    steps:
+      repair:   {model: claude-sonnet-5-6, effort: high}
+      validate: {model: claude-opus-5-6, effort: medium}

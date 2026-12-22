@@ -176,9 +176,14 @@ def test_attended_spawn_warns_and_proceeds(tmp_path):
 # -- AC4: no model identifier in engine code (REQ-090's surviving invariant) ---
 
 
+#: The standards shipped before `stamped.lock` recorded the applied one — a closed list in a
+#: data file, never in Python (REQ-110 Decision 6).
+SHIPPED_STANDARDS = "devsteward/schema/model_standards.yaml"
+
+
 def test_no_model_identifier_in_engine_code():
     """AC4: nothing under ``devsteward/`` names a Claude model except the stamped config
-    template, and that template ships both levels filled in — so a new Anthropic release never
+    template and REQ-110's closed list of earlier standards, and that template ships both levels filled in — so a new Anthropic release never
     obliges an engine source change, and no project inherits a default it cannot see.
 
     Re-asserted from REQ-090 because this REQ adds new diagnostic prose to the engine, which
@@ -186,7 +191,7 @@ def test_no_model_identifier_in_engine_code():
     """
     offenders = []
     for rel in _scannable_files():
-        if not rel.startswith("devsteward/") or rel == CONFIG_TEMPLATE:
+        if not rel.startswith("devsteward/") or rel in (CONFIG_TEMPLATE, SHIPPED_STANDARDS):
             continue
         for lineno, line in enumerate(_text_lines(rel), 1):
             match = MODEL_TOKEN.search(line)

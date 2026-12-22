@@ -561,6 +561,10 @@ def sync(force: bool) -> None:
     lock updated. A *customized* artifact (edited locally) is left untouched and reported
     unless ``--force`` is given, in which case its current bytes are backed up to
     ``<name>.orig`` before the refresh. ``sync-skills`` is a back-compat alias.
+
+    It also moves the ``model`` and ``effort`` values under ``claude:`` in
+    ``.devsteward/config.yaml`` to the installed engine's standard (REQ-110). A value the
+    project set itself is kept and named on every run; ``--force`` does not change it either.
     """
     cfg = _load_or_die(joint=True)
     if cfg.joint_only:  # REQ-102: nothing of the engine's is stamped here, nor ever will be
@@ -579,7 +583,25 @@ def sync(force: bool) -> None:
         click.echo(click.style(
             f"  ⚠ {name}: customized — left untouched (use --force to overwrite)", fg="yellow"
         ))
-    if not res.changed and not res.refused:
+    models = res.models
+    for v in models.moved:
+        click.echo(click.style(f"  ✓ {v.config_key}: {v.value} → {v.standard}", fg="green"))
+    for v in models.custom:
+        click.echo(click.style(
+            f"  ⚠ {v.config_key}: custom — {v.value or 'not set'} "
+            f"(standard: {v.standard or 'not set'})", fg="yellow"
+        ))
+    if models.custom:
+        click.echo(
+            "  Your project's own model configuration was kept. To return to the standard, "
+            "edit .devsteward/config.yaml."
+        )
+    if models.error:
+        raise click.ClickException(
+            f"model standard not applied: {models.error}. .devsteward/config.yaml is "
+            "unchanged — edit its `claude:` block by hand."
+        )
+    if not (res.changed or res.refused or models.moved or models.custom):
         click.echo(click.style("all engine-owned artifacts in-sync.", fg="green"))
 
 

@@ -88,7 +88,11 @@ restart is cheap) — then parks the step for a human. Model/effort are configur
 step kind** (`claude.steps.<kind>`, falling back to the flat `claude.model`/`claude.effort`).
 Every model identifier lives in `.devsteward/config.yaml` and none in the engine's code
 (REQ-090), so what a step spawns with is readable in one file — and an unset `claude.model`
-means no `--model` flag at all, i.e. claude's own default. A REQ that declared
+means no `--model` flag at all, i.e. claude's own default. When the shipped standard changes,
+`steward sync` moves a project's `model` and `effort` values to it and records the applied
+standard in `.devsteward/stamped.lock` (REQ-110). A value that differs from the record is the
+project's own: sync keeps it and names it on every run. So a model is pinned by setting it in the
+config, and returned to the standard by setting the value sync prints. A REQ that declared
 `concept: true` is **batch-ineligible**: `steward run` parks it naming the attended need
 rather than simulating the human's presence.
 
