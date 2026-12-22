@@ -113,5 +113,6 @@ commit** as its frontmatter and the code.
 | REQ-107 | A gate command's time limit is visible and declarable — an AC may carry `timeout_seconds`, a timeout stops the command's whole process tree, and a timeout is reported as a timeout | DONE | [REQ-107](REQ-107.md) | REQ-015, REQ-025, REQ-028, REQ-050, REQ-063, REQ-068, REQ-075, REQ-094 |
 | REQ-108 | Claude Code sessions on the dashboard — the overview lists every session on this box with its folder, its status, what it waits for and for how long, read from `claude agents --json`, above the needs-me strip, and reloads itself every 60 s | DONE | [REQ-108](REQ-108.md) | REQ-094, REQ-097, REQ-106 |
 | REQ-109 | The north star sets a direction and stays open on the path — /bootstrap, /intake, the REQ-001 and CLAUDE.md templates and the handbook describe a compass of user needs, benefits and a purpose in positive terms, hand the first brief's solution content on to the first /intake, and widen a too-narrow compass by superseding it | DONE | [REQ-109](REQ-109.md) | REQ-087, REQ-092 |
+| REQ-110 | `steward sync` moves a project to the current model standard and names every custom pin it leaves alone | DRAFT | [REQ-110](REQ-110.md) | REQ-036, REQ-066, REQ-090, REQ-091, REQ-094, REQ-097 |
 
 New requirement template: [`_templates/req.md`](../../devsteward/templates/docs/requirements/_templates/req.md)
